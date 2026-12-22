@@ -216,11 +216,12 @@ const GW = 320, GH = 240 - SBH;     // drawing area below the status bar
 let MODEL = 'ce';                     // 'ce' = TI-84 Plus CE, '84' = TI-84 Plus (classic)
 const $ = id => document.getElementById(id);
 const S = { second:false, alpha:false, alock:false, ins:false, off:false, blink:true, bright:1, contrast:4 };   // bright: CE backlight (max 1); contrast: 84 Plus 0–9
-const SET = { note:'NORMAL', fix:-1, angle:'RADIAN', mp:true };
-const VARS = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZθ'.split(''));
+const SET = { note:'NORMAL', fix:-1, angle:'RADIAN', mp:true, seq:false };   // seq: sequence graphing mode
+const N_ = '\uE040';                    // the calculator's italic n (sequence variable)
+const VARS = new Set(['ABCDEFGHIJKLMNOPQRSTUVWXYZθ'.split(''), N_].flat());
 const V = {}; let ANS = 0;
 const Y = Array.from({length:9}, () => []);
-const WIN = { xmin:-10, xmax:10, xscl:1, ymin:-10, ymax:10, yscl:1, xres:1 };
+const WIN = { xmin:-10, xmax:10, xscl:1, ymin:-10, ymax:10, yscl:1, xres:1, nmin:1, nmax:10, pstart:1, pstep:1 };
 const COLORS = ['#1c3cf4','#ee2a1c','#000000','#ee3cee','#35a035','#f59a3a','#9e3219','#1c3cf4','#ee2a1c'];
 const TBL = { start:0, step:1, indpnt:'Auto', depend:'Auto' };
 
@@ -566,6 +567,7 @@ const RELOPS = new Set(['=','≠','>','≥','<','≤']);
 const POSTFIX = new Set(['²','⁻¹','³','!','°','ʳ',"'",'"','ᵀ']);
 const FMTOPS = new Set(['►Frac','►Dec','►DMS','►Rect','►Polar','►F◄►D']);
 const YVARS = ['Y₁','Y₂','Y₃','Y₄','Y₅','Y₆','Y₇','Y₈','Y₉'];
+const SEQN = ['u','v','w'];
 /* VARS ▸ Window… / Table… system variables */
 const SYSVARS = {
   Xmin:() => WIN.xmin, Xmax:() => WIN.xmax, Xscl:() => WIN.xscl, Ymin:() => WIN.ymin, Ymax:() => WIN.ymax, Yscl:() => WIN.yscl,
@@ -802,7 +804,7 @@ function evalL(L) {
   const sym = () => L[p] && L[p].s;
   const eat = s => { if (L[p] && L[p].s === s) { p++; return true; } return false; };
   const startsPrimary = t => t && (t.n !== undefined || t.s === '(' || t.s === '{' || t.s === '[' || MNAMES.includes(t.s) || t.s === '-' || CONSTS.has(t.s) || FN[t.s] || LFN[t.s] || HOF[t.s]
-    || VARS.has(t.s) || YVARS.includes(t.s) || SYSVARS[t.s] || LNAMES.includes(t.s));
+    || VARS.has(t.s) || SEQN.includes(t.s) || YVARS.includes(t.s) || SYSVARS[t.s] || LNAMES.includes(t.s));
 
   function statement() {
     let v = orL();
@@ -1011,6 +1013,12 @@ function evalL(L) {
         return Ls[i - 1];
       }
       return Ls.slice();
+    }
+    const sk = SEQN.indexOf(s);
+    if (sk >= 0) {                                          // u(n−1), v(n), w(5)
+      let x = V[N_] || 0;
+      if (eat('(')) { x = orL(); closeParen(); }
+      return isL(x) ? x.map(xx => seqVal(sk, xx)) : seqVal(sk, needNum(x));
     }
     if (SYSVARS[s]) return SYSVARS[s]();
     const yi = YVARS.indexOf(s);
@@ -1383,6 +1391,11 @@ for (const k in SBMP) {
 SF[' '] = { w:4, rows:new Array(14).fill(0) };
 SF['▲'] = { w:9, rows:[0, 0, 0, 0, 0x10, 0x38, 0x7c, 0xfe, 0, 0, 0, 0, 0, 0] };      // solid up-triangle (status-bar hints)
 /* On the LCD: "⁻¹" is one character cell, × shows as ∗ and ÷ as / (as on the real calculator) */
+for (const F of [LF, SF]) {                             // italic n: the normal n, its top moved right and its foot moved left
+  const o = F === LF ? { rows:LF.n, w:12 } : SF.n, on = o.rows.map((b, i) => b ? i : -1).filter(i => i >= 0), a = on[0], h = on[on.length - 1] - a + 1;
+  const rows = o.rows.map((b, i) => { const t = (i - a) / h; return !b ? 0 : t < 1 / 3 ? b >> 1 : t < 2 / 3 ? b : b << 1; });
+  if (F === LF) LF[N_] = rows; else SF[N_] = { w:o.w, rows };
+}
 const D = s => s.replace(/x̄/g, '\uE020').replace(/p̂/g, '\uE021').replace(/⁻¹/g, '').replace(/×/g, '*').replace(/÷/g, '/');
 function blit(g, rows, w, x, y, color) {
   g.fillStyle = color;
@@ -1948,6 +1961,10 @@ function zoomBy(f) {
   WIN.xmin = cx - hx; WIN.xmax = cx + hx; WIN.ymin = cy - hy; WIN.ymax = cy + hy;
 }
 function zoomFit() {
+  if (SET.seq) {
+    const v = activeFns().flatMap(k => seqPts(k).map(p => p[1])).filter(Number.isFinite), lo = Math.min(...v), hi = Math.max(...v);
+    if (WIN.nmin < WIN.nmax) { WIN.xmin = WIN.nmin; WIN.xmax = WIN.nmax; } if (lo < hi) { WIN.ymin = lo; WIN.ymax = hi; } return;
+  }
   let lo = Infinity, hi = -Infinity;
   activeFns().forEach(i => { for (let px = 0; px <= PW; px++) { const y = evalAt(Y[i], WIN.xmin + px * (WIN.xmax - WIN.xmin) / PW); if (Number.isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); } } });
   if (lo < hi) { WIN.ymin = lo; WIN.ymax = hi; }
@@ -2114,14 +2131,15 @@ const popScr = {
 /* ---- MODE screen ---- */
 const modeScr = {
   r:0, i:0,
-  get rows() { return CL() ? this.rowsAll.slice(0, 3) : this.rowsAll; },
+  get rows() { return CL() ? [...this.rowsAll.slice(0, 3), this.graphRow] : [...this.rowsAll, this.graphRow]; },
+  get graphRow() { return { opts:CL() ? ['FUNC','PAR','POL','SEQ'] : ['FUNC','PARAM','POLAR','SEQ'], get:() => SET.seq ? 3 : 0, set:i => i === 1 ? notAvail('PARAMETRIC')() : i === 2 ? notAvail('POLAR')() : setSeq(i === 3) }; },
   rowsAll:[
     { opts:['NORMAL','SCI','ENG'], get:() => ['NORMAL','SCI','ENG'].indexOf(SET.note), set:i => SET.note = ['NORMAL','SCI','ENG'][i] },
     { opts:['FLOAT','0','1','2','3','4','5','6','7','8','9'], get:() => SET.fix + 1, set:i => SET.fix = i - 1 },
     { opts:['RADIAN','DEGREE'], get:() => SET.angle === 'RADIAN' ? 0 : 1, set:i => SET.angle = i ? 'DEGREE' : 'RADIAN' },
     { opts:['MATHPRINT','CLASSIC'], get:() => SET.mp ? 0 : 1, set:i => SET.mp = !i },
   ],
-  statics:[['FUNCTION','PARAMETRIC'],['THICK','DOT−THICK'],['SEQUENTIAL','SIMUL'],['REAL','a+bi','re^θi'],['FULL','HORIZ','GRAPH−TABLE']],
+  statics:[['THICK','DOT−THICK'],['SEQUENTIAL','SIMUL'],['REAL','a+bi','re^θi'],['FULL','HORIZ','GRAPH−TABLE']],
   enter() { this.r = 0; this.i = this.rows[0].get(); },
   key(a) {
     const n = this.rows.length;
@@ -2142,8 +2160,8 @@ const modeScr = {
           x += r === 1 && j > 0 ? 1 : o.length + 1;              // FLOAT 0123456789: the digits sit side by side
         });
       });
-      [['FUNC','PAR','POL','SEQ'],['CONNECTED','DOT'],['SEQUENTIAL','SIMUL'],['REAL','a+bi','re^θi'],['FULL','HORIZ','G−T']].forEach((row, k) => {
-        let x = 0; row.forEach((o, j) => { put(b, 3 + k, x, o, { inv:j === 0 }); x += o.length + 1; });
+      [['CONNECTED','DOT'],['SEQUENTIAL','SIMUL'],['REAL','a+bi','re^θi'],['FULL','HORIZ','G−T']].forEach((row, k) => {
+        let x = 0; row.forEach((o, j) => { put(b, 4 + k, x, o, { inv:j === (k === 0 && SET.seq ? 1 : 0) }); x += o.length + 1; });
       });
       return { buf:b };
     }
@@ -2155,7 +2173,7 @@ const modeScr = {
         x += o.length + 1;
       });
     });
-    this.statics.forEach((row, k) => { let x = 0; row.forEach((o, j) => { put(b, 4 + k, x, o, { inv:j === 0, col:'#1c3cf4' }); x += o.length + 1; }); });
+    this.statics.forEach((row, k) => { let x = 0; row.forEach((o, j) => { put(b, 5 + k, x, o, { inv:j === 0, col:'#1c3cf4' }); x += o.length + 1; }); });
     return { buf:b };
   }
 };
@@ -2198,37 +2216,123 @@ const yeqScr = {
   }
 };
 
+/* ---- SEQUENCE mode: nMin, u(n), u(nMin), v(n), … ---- */
+const SQ = Array.from({ length:7 }, () => newEd());            // 0: nMin   1, 3, 5: u(n) v(n) w(n)   2, 4, 6: u(nMin) v(nMin) w(nMin)
+SQ[0].root.push('1');
+const SQLAB = i => i === 0 ? N_ + 'Min=' : SEQN[(i - 1) >> 1] + (i % 2 ? `(${N_})=` : `(${N_}Min)=`);
+const SQCOL = ['#1c3cf4', '#ee2a1c', '#000000'];
+function setSeq(on) {
+  if (SET.seq === on) return;
+  SET.seq = on; Object.assign(winScr, { sel:0, top:0, c:0, fresh:true }); Object.assign(tableScr, { c:0, coff:0, xs:[] }); tableScr.shown.clear();
+  graphScr.reset(); graphScr.fi = 0; graphScr.tx = 0;
+}
+const setNMin = v => { WIN.nmin = v; SQ[0].root.splice(0, 99, ...fmt(v)); SQ[0].path = []; SQ[0].i = SQ[0].root.length; };
+let seqMemo = { sig:'' }, seqDepth = 0;
+/* u(n) for whole n ≥ nMin. The terms are worked out one after the other from nMin, so u(300) is as safe as u(3). */
+function seqVal(k, n) {
+  if (!isInt(n) || n < WIN.nmin) err('DOMAIN');
+  const f = lin(SQ[2 * k + 1].root); if (!f.length) err('UNDEFINED');
+  if (!seqDepth) {
+    const { [N_]:_, ...vars } = V, sig = JSON.stringify([SQ.slice(1).map(e => lin(e.root)), WIN.nmin, vars, SET.angle]);
+    if (sig !== seqMemo.sig) seqMemo = { sig, m:[new Map(), new Map(), new Map()], init:[], next:[0, 0, 0] };
+  }
+  const M = seqMemo, m = M.m[k];
+  if (m.has(n)) return m.get(n);
+  if (seqDepth > 60) err('OVERFLOW');
+  const save = V[N_]; seqDepth++;
+  try {
+    if (!M.init[k]) {                                       // u(nMin): one number, or {second term, first term}
+      const t = lin(SQ[2 * k + 2].root), v = t.length ? evaluate(t).v : []; M.init[k] = isL(v) ? [...v].reverse() : [v];
+      M.init[k].forEach((v, i) => m.set(WIN.nmin + i, v)); M.next[k] = WIN.nmin + M.init[k].length;
+      if (m.has(n)) return m.get(n);
+    }
+    const L = lex(f), term = i => { V[N_] = i; const v = chk(needNum(evalL(L).v)); m.set(i, v); return v; };
+    if (!f.some(t => SEQN.includes(t))) return term(n);     // a general term needs no other terms
+    if (n - WIN.nmin > 20000) err('OVERFLOW');
+    while (M.next[k] < n) { const i = M.next[k]; if (!m.has(i)) term(i); M.next[k] = i + 1; }
+    return m.has(n) ? m.get(n) : term(n);
+  } finally { V[N_] = save; seqDepth--; }
+}
+const seqSafe = (k, n) => { try { return seqVal(k, n); } catch (e) { isCalcErr(e); return NaN; } };
+const seqPts = k => { const o = []; for (let n = WIN.nmin + WIN.pstart - 1; n <= WIN.nmax && o.length < 5000; n += WIN.pstep) o.push([n, seqSafe(k, n)]); return o; };
+/* one column of the table or one curve, in either mode */
+const colAt = (fi, x) => SET.seq ? seqSafe(fi, x) : evalAt(Y[fi], x);
+const colName = fi => SET.seq ? `${SEQN[fi]}(${N_})` : 'Y' + (CL() ? fi + 1 : String.fromCharCode(0x2081 + fi));
+const colX = () => SET.seq ? N_ : 'X';
+const seqScr = {
+  canvas:true, sel:0, off:[], top84:0,
+  enter() { this.sel = 0; this.land(); },
+  land() { const e = SQ[this.sel]; e.path = []; e.i = this.sel ? e.root.length : 0; this.fresh = this.sel === 0; S.ins = false; },   // nMin: the first key you type replaces the old value
+  leave() {
+    if (this.sel !== 0) return;
+    let v = NaN; try { v = evaluate(lin(SQ[0].root)).v; } catch (e) { isCalcErr(e); }
+    setNMin(isInt(v) && v >= 0 ? v : WIN.nmin);
+  },
+  key(a) {
+    const ed = SQ[this.sel];
+    if ((a === '@up' || a === '@down') && edInput(ed, a)) return;
+    if (a === '@up' || a === '@down' || a === '@enter') { this.leave(); this.sel = Math.max(0, Math.min(6, this.sel + (a === '@up' ? -1 : 1))); this.land(); return; }
+    if (this.fresh && a[0] !== '@') edClear(ed);
+    this.fresh = false; edInput(ed, a);
+  },
+  draw(g) {
+    [['Plot1', 13], ['Plot2', 72], ['Plot3', 131]].forEach(([t, x], i) => { const on = PLOTS[i].on; if (on) { g.fillStyle = '#000'; g.fillRect(x - 2, 1, swidth(t) + 4, 15); } stext(g, t, x, 2, on ? '#fff' : '#000'); });
+    const rows = SQ.map(e => lay(e.root, 0, false)), hs = rows.map(L => Math.max(21, Math.max(L.asc, 15) + Math.max(L.desc, 1) + 5));
+    let top = 18; for (let i = 0; i < this.sel; i++) top += hs[i];
+    let y = 18 - Math.max(0, top + hs[this.sel] - GH);
+    const ctx = { row:rowOf(SQ[this.sel]), i:SQ[this.sel].i, color:'#000', found:null };
+    rows.forEach((L, i) => {
+      const base = y + Math.max(L.asc, 15) + 1, k = (i - 1) >> 1, lab = SQLAB(i), xe = 21 + 12 * (llen(lab) - 1), x0 = xe + 14;
+      if (y > -30 && y < GH) {
+        if (i % 2) { g.fillStyle = SQCOL[k]; g.fillRect(3, base - 12, 7, 8); g.fillStyle = '#000'; for (let d = 0; d < 3; d++) g.fillRect(12 + 3 * d, base - 13 + 4 * d, 2, 2); }   // dotted line style, the default for sequences
+        ltext(g, lab.slice(0, -1), 21, base - 15, '#000');
+        const active = i > 0 && SQ[2 * k + 1].root.length > 0;
+        if (active) { g.fillStyle = '#000'; g.fillRect(xe, base - 15, 12, 16); }
+        lglyph(g, '=', xe, base - 15, active ? '#fff' : '#000');
+        const vw = GW - x0 - 2, off = this.off[i] = i === this.sel ? followCursor(SQ[i], L, vw, this.off[i] || 0) : 0;
+        g.save(); g.beginPath(); g.rect(x0, y - 2, vw + 2, hs[i] + 4); g.clip();
+        L.draw(g, x0 - off, base, i === this.sel ? ctx : null);
+        g.restore(); edgeArrows(g, x0, GW - 2, base, off, L.w, vw);
+      }
+      y += hs[i];
+    });
+    drawCursorAt(g, ctx.found);
+  }
+};
+
 /* ---- WINDOW ---- */
-const WFIELDS = [['Xmin','xmin'],['Xmax','xmax'],['Xscl','xscl'],['Ymin','ymin'],['Ymax','ymax'],['Yscl','yscl'],['Xres','xres'],['ΔX','dx'],['TraceStep','tstep']];
+const WFUNC = [['Xmin','xmin'],['Xmax','xmax'],['Xscl','xscl'],['Ymin','ymin'],['Ymax','ymax'],['Yscl','yscl'],['Xres','xres'],['ΔX','dx'],['TraceStep','tstep']];
+const WSEQ = [[N_ + 'Min','nmin'],[N_ + 'Max','nmax'],['PlotStart','pstart'],['PlotStep','pstep'], ...WFUNC.slice(0, 6)];
+const wf = () => SET.seq ? WSEQ : WFUNC;
 const dxDiv = () => (MODEL === '84' ? 94 : 264);                        // ΔX = (Xmax − Xmin) / (pixel columns − 1)
 const dxOf = () => (WIN.xmax - WIN.xmin) / dxDiv();
 const tsMul = () => (MODEL === '84' ? 1 : 2);                            // default TraceStep: 2 × ΔX on the CE
 const winVal = k => k === 'dx' ? dxOf() : k === 'tstep' ? (WIN.tstep > 0 ? WIN.tstep : tsMul() * dxOf()) : WIN[k];   // until you change it
 const winScr = {
-  sel:0, c:0, fresh:true, top:0, toks:WFIELDS.map(() => []),
+  sel:0, c:0, fresh:true, top:0, toks:WSEQ.map(() => []),
   orig:[],                                                    // the text each field showed, to tell whether you actually edited it (the shown 10 digits are rounded)
-  refresh() { this.toks.forEach((t, i) => { const s = fmt(winVal(WFIELDS[i][1])); t.splice(0, t.length, ...[...s]); this.orig[i] = s; }); },
+  refresh() { this.toks.forEach((t, i) => { const s = wf()[i] ? fmt(winVal(wf()[i][1])) : ''; t.splice(0, t.length, ...[...s]); this.orig[i] = s; }); },
   enter() { this.refresh(); this.c = this.toks[this.sel].length; this.fresh = true; },
   leave() {
-    const k = WFIELDS[this.sel][1], t = this.toks[this.sel];
+    const k = wf()[this.sel][1], t = this.toks[this.sel];
     if (t.join('') === this.orig[this.sel]) return;              // untouched: keep the exact stored value
     try {
       const v = evaluate(t).v;
+      if (['nmin', 'nmax', 'pstart', 'pstep'].includes(k) && (!isInt(v) || v < (k === 'nmin' || k === 'nmax' ? 0 : 1))) err('DOMAIN');
+      if (k === 'nmin') setNMin(v);
       if (k === 'xres' && (!isInt(v) || v < 1 || v > 8)) err('DOMAIN');
       if (k === 'dx' || k === 'tstep') {
         if (!(v > 0)) err('DOMAIN');
         if (Math.abs(v - winVal(k)) > 1e-12 * Math.max(1, Math.abs(v))) { if (k === 'dx') WIN.xmax = WIN.xmin + v * dxDiv(); else WIN.tstep = v; }   // changing ΔX moves Xmax
       } else {
-        const w = Object.assign({}, WIN, { [k]:v });
-        if (w.xmin >= w.xmax || w.ymin >= w.ymax) err('WINDOW RANGE');
-        WIN[k] = v;
+        WIN[k] = v;                                             // a wrong range only gives an error when you graph
       }
     } catch (e) { isCalcErr(e); }
     this.refresh();
   },
   key(a) {
     if (a === '@up' || a === '@down' || a === '@enter') {
-      this.leave(); this.sel = Math.max(0, Math.min(WFIELDS.length - 1, this.sel + (a === '@up' ? -1 : 1)));
+      this.leave(); this.sel = Math.max(0, Math.min(wf().length - 1, this.sel + (a === '@up' ? -1 : 1)));
       if (this.sel < this.top) this.top = this.sel;
       if (this.sel > this.top + R - 2) this.top = this.sel - (R - 2);
       this.c = this.toks[this.sel].length; this.fresh = true; return;
@@ -2239,8 +2343,8 @@ const winScr = {
     const b = blank(); let cursor;
     put(b, 0, 0, 'WINDOW');
     const c0 = CL() ? 0 : 1;
-    for (let r = 0; r < R - 1 && this.top + r < WFIELDS.length; r++) {
-      const i = this.top + r, lab = WFIELDS[i][0];
+    for (let r = 0; r < R - 1 && this.top + r < wf().length; r++) {
+      const i = this.top + r, lab = wf()[i][0];
       put(b, r + 1, c0, lab + '='); const cc = putField(b, r + 1, c0 + lab.length + 1, this.toks[i], i === this.sel, this.fresh ? 0 : this.c); if (i === this.sel) cursor = cc;
     }
     return { buf:b, cursor };
@@ -2345,14 +2449,14 @@ const tableScr = {
     g.fillStyle = '#d4d4d4';
     for (let r = 1; r < NR; r++) g.fillRect(0, HH + r * RH, 320, 1);
     vis.forEach((ci, k) => {
-      const x0 = k * CW, fi = cols[ci], name = ci === 0 ? 'X' : 'Y' + String.fromCharCode(0x2081 + fi), selCol = ci === this.c;
+      const x0 = k * CW, fi = cols[ci], name = ci === 0 ? colX() : colName(fi), selCol = ci === this.c;
       stext(g, name, x0 + ((CW - swidth(name)) >> 1), 1, ci === 0 ? '#000' : COLORS[fi]);           // the header row is never highlighted, only the cell
       for (let r = 0; r < NR; r++) {
         const x = this.xAt(r), y0 = HH + 1 + r * RH, sel = r === this.r && ci === this.c;
         let s = '';
         if (x !== undefined) {
           if (ci === 0) s = fmtShort(x, 6);
-          else if (this.yShown(fi, x)) { const y = evalAt(Y[fi], x); s = Number.isFinite(y) ? fmtShort(y, 6) : 'ERROR'; }
+          else if (this.yShown(fi, x)) { const y = colAt(fi, x); s = Number.isFinite(y) ? fmtShort(y, 6) : 'ERROR'; }
         }
         if (sel) { g.fillStyle = '#000'; g.fillRect(x0 + 1, y0, CW - 2, RH - 1); }
         stext(g, s, x0 + 4, y0, sel ? '#fff' : ci === 0 ? '#000' : COLORS[fi]);
@@ -2362,13 +2466,13 @@ const tableScr = {
     g.fillRect(0, HH, 320, 1); g.fillRect(0, HH + NR * RH, 320, 1);
     for (let k = 1; k <= 3; k++) { g.fillRect(k * CW - 1, 0, 1, HH + NR * RH); if (k === 1) g.fillRect(k * CW - 3, 0, 1, HH + NR * RH); }
     let bottom = '', colr = '#000';
-    if (this.inp !== null) bottom = 'X=' + this.inp.join('');
+    if (this.inp !== null) bottom = colX() + '=' + this.inp.join('');
     else {
       const x = this.xAt(this.r);
-      if (this.c === 0) bottom = 'X=' + (x === undefined ? '' : fmt(x));
+      if (this.c === 0) bottom = colX() + '=' + (x === undefined ? '' : fmt(x));
       else if (x !== undefined) {
-        const fi = cols[this.c], y = evalAt(Y[fi], x); colr = COLORS[fi];
-        bottom = 'Y' + String.fromCharCode(0x2081 + fi) + '=' + (this.yShown(fi, x) ? (Number.isFinite(y) ? fmt(y, 14) : 'ERROR') : '');   // the bottom line shows 14 digits
+        const fi = cols[this.c], y = colAt(fi, x); colr = COLORS[fi];
+        bottom = colName(fi) + '=' + (this.yShown(fi, x) ? (Number.isFinite(y) ? fmt(y, 14) : 'ERROR') : '');   // the bottom line shows 14 digits
       }
     }
     const end = ltext(g, bottom, 2, GH - 18, colr);
@@ -2609,7 +2713,7 @@ const solverScr = {
 };
 
 /* ---- Graph + TRACE + CALC ---- */
-function activeFns() { return Y.map((t, i) => t.length ? i : -1).filter(i => i >= 0); }
+function activeFns() { return SET.seq ? [0, 1, 2].filter(k => SQ[2 * k + 1].root.length) : Y.map((t, i) => t.length ? i : -1).filter(i => i >= 0); }
 let yDepth = 0;
 function evalY(i, x) {                         // Y₁(x) inside expressions
   if (!Y[i].length) err('UNDEFINED');
@@ -2645,22 +2749,23 @@ const graphScr = {
     const f = activeFns();
     if (!f.length && PLOTS.some(p => p.on)) return notAvail('TRACE A PLOT')();
     this.trace = true; this.calc = null; this.inp = null; this.result = null;
-    this.tx = this.snap((WIN.xmin + WIN.xmax) / 2);
+    this.tx = SET.seq ? WIN.nmin + WIN.pstart - 1 : this.snap((WIN.xmin + WIN.xmax) / 2);          // a sequence starts at its first dot
     if (!f.includes(this.fi)) this.fi = f.length ? f[0] : 0;
   },
   startCalc(type) {
+    if (SET.seq && type !== 'value') return notAvail(type.toUpperCase())();
     setScreen(this); this.startTrace(); this.shade = null; this.marks = [];
     this.calc = { type, step:0 };
     if (type === 'value') this.inp = [];
   },
-  fn(i = this.fi) { const t = lin(Y[i]); return x => { const s = V.X; V.X = x; try { return evaluate(t).v; } catch (e) { return NaN; } finally { V.X = s; } }; },
+  fn(i = this.fi) { if (SET.seq) return n => seqSafe(i, n); const t = lin(Y[i]); return x => { const s = V.X; V.X = x; try { return evaluate(t).v; } catch (e) { return NaN; } finally { V.X = s; } }; },
   key(a) {
     if (this.inp !== null) {
       if (a === '@enter') {
         const t = this.inp; this.inp = null;
         if (!t.length) { if (this.calc && this.calc.type === 'value') this.calc = null; return; }
         let v; try { v = evaluate(t).v; } catch (e) { isCalcErr(e); return showError(e.message, null, this); }
-        if (v < WIN.xmin || v > WIN.xmax) return showError('INVALID', null, this);
+        if (SET.seq ? !isInt(v) || v < WIN.nmin || v > WIN.nmax : v < WIN.xmin || v > WIN.xmax) return showError('INVALID', null, this);
         this.tx = v; this.result = null;
         if (this.calc) { if (this.calc.type === 'value') this.calc = null; else this.accept(); }
         return;
@@ -2672,6 +2777,7 @@ const graphScr = {
     }
     if (this.trace) {
       const fns = activeFns();
+      if (SET.seq && (a === '@left' || a === '@right')) { const n = this.tx + (a === '@left' ? -1 : 1) * WIN.pstep; if (n >= WIN.nmin + WIN.pstart - 1 && n <= WIN.nmax) this.tx = n; this.result = null; return; }
       if (a === '@left' || a === '@right') {
         const custom = WIN.tstep > 0, step = custom ? WIN.tstep : tsMul() * this.dx;            // TraceStep: how far ◀ ▶ move the trace cursor
         this.tx = Math.max(WIN.xmin, Math.min(WIN.xmax, (custom ? this.tx : this.snap(this.tx)) + (a === '@left' ? -1 : 1) * step));
@@ -2757,7 +2863,11 @@ const graphScr = {
     g.stroke();
     drawPlots(g, plots, X, Yp);
     const step = WIN.xres || 1;
-    activeFns().forEach(i => {
+    if (SET.seq) activeFns().forEach(k => {                        // one dot for every term
+      g.fillStyle = SQCOL[k];
+      seqPts(k).forEach(([n, y]) => { const px = Math.round(X(n)), py = Math.round(Yp(y)); if (Number.isFinite(y) && Math.abs(py) < 1e5) g.fillRect(px - 1, py - 1, 3, 3); });
+    });
+    else activeFns().forEach(i => {
       const f = this.fn(i);
       g.strokeStyle = COLORS[i]; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
       let pen = false, lastPy = 0;
@@ -2783,12 +2893,13 @@ const graphScr = {
     }
     g.restore();
     if (!this.trace) return;
-    lay(['Y' + String.fromCharCode(0x2081 + this.fi) + '=', ...flatFracs(clone(Y[this.fi]))], 1, false).draw(g, PX, 14, { color:COLORS[this.fi], row:null });
+    lay([(SET.seq ? SEQN[this.fi] : 'Y' + String.fromCharCode(0x2081 + this.fi)) + '=', ...flatFracs(clone(SET.seq ? SQ[2 * this.fi + 1].root : Y[this.fi]))], 1, false).draw(g, PX, 14, { color:COLORS[this.fi], row:null });
     const prompt = this.calc ? PROMPTS[this.calc.type][this.calc.step] : '';
     const label = prompt || (this.result && this.result.label) || '';
     const r1 = PY + PH, r2 = r1 + 13;
     if (label) stext(g, label, PX, r1, '#000');
-    if (this.inp !== null) { const end = stext(g, 'X=' + this.inp.join(''), PX, r2, COLORS[this.fi]); if (S.blink) { g.fillStyle = '#000'; g.fillRect(end, r2 + 3, 6, 10); } }
+    else if (SET.seq) stext(g, N_ + '=' + fmt(this.tx), PX, r1, COLORS[this.fi]);
+    if (this.inp !== null) { const end = stext(g, colX() + '=' + this.inp.join(''), PX, r2, COLORS[this.fi]); if (S.blink) { g.fillStyle = '#000'; g.fillRect(end, r2 + 3, 6, 10); } }
     else if (this.result && this.result.text) stext(g, this.result.text, PX, r2, COLORS[this.fi]);
     else { stext(g, 'X=' + fmtShort(this.tx, 10), PX, r2, COLORS[this.fi]); stext(g, 'Y=' + (Number.isFinite(y) ? fmtShort(y, 10) : ''), PX + 136, r2, COLORS[this.fi]); }
   }
@@ -3401,9 +3512,9 @@ const KEYDEFS = [
   ['div','÷','light op',lt(4,720,25),'÷','e','e','M','M'],
 
   ['log','log','',dk(0,762),'log(','10<sup>x</sup>','10^(','N','N'],
-  ['7','7','light num',lt(1,762,30),'7','u','','O','O'],
-  ['8','8','light num',lt(2,762,30),'8','v','','P','P'],
-  ['9','9','light num',lt(3,762,30),'9','w','','Q','Q'],
+  ['7','7','light num',lt(1,762,30),'7','u','u','O','O'],
+  ['8','8','light num',lt(2,762,30),'8','v','v','P','P'],
+  ['9','9','light num',lt(3,762,30),'9','w','w','Q','Q'],
   ['mul','×','light op',lt(4,762,26),'×','[','[','R','R'],
 
   ['ln','ln','',dk(0,804),'ln(','e<sup>x</sup>','e^(','S','S'],
@@ -3446,6 +3557,7 @@ function press(id) {
     if (S.second) act = k.sa === undefined ? k.ma : k.sa;
     else if (S.alpha || S.alock) act = k.aa === undefined ? k.ma : k.aa;
     else act = k.ma;
+    if (id === 'xt' && act === 'X' && SET.seq) act = N_;           // X,T,θ,n gives n in sequence mode
   }
   S.second = false;
   if (!S.alock) S.alpha = false;
@@ -3470,9 +3582,10 @@ function dispatch(act) {
   else if (act === '@mode') go(cur === modeScr ? home : modeScr);
   else if (act === '@off') { S.off = true; }
   else if (act === '@on') { /* ON acts as "break": nothing to interrupt */ }
-  else if (act === '@yeq') go(yeqScr);
+  else if (act === '@yeq') go(SET.seq ? seqScr : yeqScr);
   else if (act === '@window') go(winScr);
   else if (act === '@tblset') go(tblsetScr);
+  else if ((act === '@graph' || act === '@trace') && (leaveCur(), WIN.xmin >= WIN.xmax || WIN.ymin >= WIN.ymax)) showError('WINDOW RANGE', null, winScr);
   else if (act === '@graph') { leaveCur(); graphScr.reset(); setScreen(graphScr); }
   else if (act === '@statplot') { leaveCur(); if (CL()) menu.open('STATPLOT'); else { plotMenu.sel = 0; setScreen(plotMenu); } }
   else if (act === '@trace') { leaveCur(); setScreen(graphScr); graphScr.startTrace(); }
@@ -3483,7 +3596,7 @@ function dispatch(act) {
   else if (act.startsWith('@menu:')) menuOpen(act.slice(6));
   else if (act.startsWith('@stub:')) { stubScr.title = act.slice(6); go(stubScr); }
   else {
-    if ((act === 'n/d' || act === 'Un/d') && !(cur === home || cur === yeqScr || (cur === solverScr && solverScr.state === 'eq'))) act = act === 'n/d' ? '÷' : '';
+    if ((act === 'n/d' || act === 'Un/d') && !(cur === home || cur === yeqScr || cur === seqScr || (cur === solverScr && solverScr.state === 'eq'))) act = act === 'n/d' ? '÷' : '';
     if (act) cur.key(act);
   }
   paint();
@@ -3591,6 +3704,7 @@ const G84_SRC = {
   'ʟ':'#..../#..../#..../#..../#..../#..../#####', 'ℯ':'...../...../.###./#...#/####./#..../.##..',
   'ȳ':'#####/...../#...#/#...#/.####/....#/.###.', '\uE020':'.###./...../#...#/.#.#./..#../.#.#./#...#',
   '\uE021':'..#../.#.#./####./#...#/#...#/####./#..../#....', '\uE001':'...#./..##./##.#./...#./...#./...../.....', '\uE030':'...../...../#...#/.#.#./..#../.#.#./#...#',
+  '\uE040':'...../...../#.##./.#..#/.#..#/#..#./#..#.', '\uE041':'#..../...../..#../...../....#/...../.....',
   '►':'#..../##.../###../####./###../##.../#....', '◄':'....#/...##/..###/.####/..###/...##/....#', 'ᵀ':'.###./..#../..#../..#../..#..',
 };
 const G84 = {};
@@ -3742,19 +3856,38 @@ yeqScr.paint84 = function () {
   }
 };
 
+seqScr.paint84 = function () {
+  ['Plot1', 'Plot2', 'Plot3'].forEach((t, i) => t84(t, i * 33, 0, false));
+  const lines = []; let at = 0, cc = 0;
+  SQ.forEach((e, i) => {
+    const { out, starts } = tokCells84(lin(e.root)), lab = cells84(SQLAB(i)), all = [...lab, ...out], ch = [all.slice(0, 15), ...(all.length > 15 ? chunk84(all.slice(15), 15) : [])];
+    if (i === this.sel) { const c = lab.length + starts[Math.min(e.i, out.length)]; if (Math.floor(c / 15) >= ch.length) ch.push([]); at = lines.length + Math.floor(c / 15); cc = c % 15; }
+    ch.forEach((c, k) => lines.push({ i, k, cells:c, eq:lab.length - 1 }));
+  });
+  if (at < this.top84) this.top84 = at;
+  if (at >= this.top84 + R - 1) this.top84 = at - (R - 2);
+  for (let r = 0; r < R - 1 && this.top84 + r < lines.length; r++) {
+    const l = lines[this.top84 + r], y = (r + 1) * 8;
+    if (l.k === 0 && l.i % 2) g84('\uE041', 0, y);
+    drawCells(l.cells, 6, y);
+    if (l.k === 0 && l.i > 0 && SQ[l.i % 2 ? l.i : l.i - 1].root.length) g84('=', 6 + 6 * l.eq, y, true);
+    if (this.top84 + r === at) cursor84(6 + cc * 6, y, l.cells[cc]);
+  }
+};
+
 /* ---- TABLE ---- */
 tableScr.paint84 = function () {
   const cols = this.cols(); this.c = Math.min(this.c, cols.length - 1);
   const vis = [0, ...cols.slice(1).map((_, i) => i + 1).slice(this.coff, this.coff + 2)], NR = R - 2;
   vis.forEach((ci, k) => {
-    const x0 = k * 32, fi = cols[ci], name = ci === 0 ? 'X' : 'Y' + (fi + 1), selCol = ci === this.c;
+    const x0 = k * 32, fi = cols[ci], name = ci === 0 ? colX() : colName(fi), selCol = ci === this.c;
     drawCells(cells84(name), x0 + 1, 0, false);
     for (let r = 0; r < NR; r++) {
       const x = this.xAt(r), y = 8 + r * 8, sel = r === this.r && ci === this.c;
       let s = '';
       if (x !== undefined) {
         if (ci === 0) s = fmtShort(x, 5);
-        else if (this.yShown(fi, x)) { const v = evalAt(Y[fi], x); s = Number.isFinite(v) ? fmtShort(v, 5) : 'ERROR'; }
+        else if (this.yShown(fi, x)) { const v = colAt(fi, x); s = Number.isFinite(v) ? fmtShort(v, 5) : 'ERROR'; }
       }
       if (sel) brect(x0, y, 31, 8);
       drawCells(cells84(s), x0 + 1, y, sel);
@@ -3762,11 +3895,11 @@ tableScr.paint84 = function () {
   });
   brect(0, 7, LW, 1); brect(31, 0, 1, 8 + NR * 8); brect(63, 0, 1, 8 + NR * 8);
   let bottom = '';
-  if (this.inp !== null) bottom = 'X=' + this.inp.join('');
+  if (this.inp !== null) bottom = colX() + '=' + this.inp.join('');
   else {
     const x = this.xAt(this.r);
-    if (this.c === 0) bottom = 'X=' + (x === undefined ? '' : fmt(x));
-    else if (x !== undefined) { const fi = cols[this.c], v = evalAt(Y[fi], x); bottom = 'Y' + (fi + 1) + '=' + (this.yShown(fi, x) ? (Number.isFinite(v) ? fmt(v) : 'ERROR') : ''); }
+    if (this.c === 0) bottom = colX() + '=' + (x === undefined ? '' : fmt(x));
+    else if (x !== undefined) { const fi = cols[this.c], v = colAt(fi, x); bottom = colName(fi) + '=' + (this.yShown(fi, x) ? (Number.isFinite(v) ? fmt(v) : 'ERROR') : ''); }
   }
   const end = t84(bottom, 0, (R - 1) * 8);
   if (this.inp !== null) cursor84(end, (R - 1) * 8);
@@ -3793,7 +3926,8 @@ graphScr.paint84 = function () {
       for (let yy = a; yy <= b; yy++) if ((yy + px) % 2 === 0) bset(px, yy);
     }
   }
-  activeFns().forEach(i => {
+  if (SET.seq) activeFns().forEach(k => seqPts(k).forEach(([n, y]) => { if (Number.isFinite(y)) bset(Math.round(X(n)), Math.round(Yp(y))); }));
+  else activeFns().forEach(i => {
     const f = this.fn(i); let prev = null;
     for (let px = 0; px <= PW; px++) {
       const y = f(xmin + px * (xmax - xmin) / PW), py = Yp(y);
@@ -3812,12 +3946,13 @@ graphScr.paint84 = function () {
     y = this.fn()(this.tx);
     const px = Math.round(X(this.tx)), py = Math.round(Yp(y));
     if (Number.isFinite(y) && py >= -3 && py <= PH + 3 && S.blink) { bline(px - 2, py - 2, px + 2, py + 2); bline(px - 2, py + 2, px + 2, py - 2); }
-    const top = 'Y' + (this.fi + 1) + '=' + lin(Y[this.fi]).join(''), tc = cells84(top).slice(0, 16);
+    const top = SET.seq ? SEQN[this.fi] + '=' + lin(SQ[2 * this.fi + 1].root).join('') : 'Y' + (this.fi + 1) + '=' + lin(Y[this.fi]).join(''), tc = cells84(top).slice(0, 16);
     brect(0, 0, tc.length * 6, 8, 0); drawCells(tc, 0, 0);
     const prompt = this.calc ? PROMPTS[this.calc.type][this.calc.step] : '', label = prompt || (this.result && this.result.label) || '';
     if (label) { brect(0, 48, cells84(label).length * 6, 8, 0); t84(label, 0, 48); }
+    else if (SET.seq) { const l = N_ + '=' + fmt(this.tx); brect(0, 48, l.length * 6, 8, 0); t84(l, 0, 48); }
     brect(0, 56, LW, 8, 0);
-    if (this.inp !== null) { const end = t84('X=' + this.inp.join(''), 0, 56); cursor84(end, 56); }
+    if (this.inp !== null) { const end = t84(colX() + '=' + this.inp.join(''), 0, 56); cursor84(end, 56); }
     else if (this.result && this.result.text) t84(this.result.text, 0, 56);
     else { t84('X=' + fmtShort(this.tx, 6), 0, 56); t84('Y=' + (Number.isFinite(y) ? fmtShort(y, 6) : ''), 48, 56); }
   }
@@ -3910,7 +4045,7 @@ function resetAll() {
   Object.keys(V).forEach(k => delete V[k]); PLOTS.forEach((p, i) => Object.assign(p, plotDef(i)));
   LNAMES.forEach(n => { LISTS[n] = []; }); Object.keys(MATS).forEach(k => delete MATS[k]);
   Y.forEach((r, i) => { r.length = 0; YE[i].path = []; YE[i].i = 0; });
-  setWin(-10, 10, 1, -10, 10, 1); WIN.xres = 1; delete WIN.tstep; Object.assign(TBL, { start:0, step:1, indpnt:'Auto', depend:'Auto' });
+  setWin(-10, 10, 1, -10, 10, 1); WIN.xres = 1; delete WIN.tstep; setSeq(false); Object.assign(WIN, { nmax:10, pstart:1, pstep:1 }); SQ.forEach(e => edClear(e)); setNMin(1); seqScr.top84 = 0; Object.assign(TBL, { start:0, step:1, indpnt:'Auto', depend:'Auto' });
   Object.assign(SET, { note:'NORMAL', fix:-1, angle:'RADIAN' }); SET.mp = !CL(); SETMP_CE = true;
   Object.keys(STATV).forEach(k => delete STATV[k]); Object.keys(WIZVAL).forEach(k => delete WIZVAL[k]); Object.keys(SWVAL).forEach(k => delete SWVAL[k]);
   [SOLV.e1, SOLV.e2].forEach(e => { e.root.length = 0; e.path = []; e.i = 0; }); SOLV.bt = [...'(-1ᴇ99,1ᴇ99)']; SOLV.b = [-1e99, 1e99];
@@ -3931,7 +4066,7 @@ function flatten84() {
   home.hist.forEach(h => { h.row = flat(h.row); if (Array.isArray(h.out) && !h.out.some(n => n && n.t === 'mat')) h.out = lin(h.out).join(''); });
   home.entries = home.entries.map(flat); home.ed = newEd(flat(home.ed.root)); home.sel = null;
   for (let i = 0; i < Y.length; i++) { const t = lin(Y[i]); Y[i].length = 0; Y[i].push(...t); YE[i].path = []; YE[i].i = Math.min(YE[i].i, Y[i].length); }
-  [SOLV.e1, SOLV.e2].forEach(e => { const t = lin(e.root); e.root.length = 0; e.root.push(...t); e.path = []; e.i = e.root.length; });
+  [SOLV.e1, SOLV.e2, ...SQ].forEach(e => { const t = lin(e.root); e.root.length = 0; e.root.push(...t); e.path = []; e.i = e.root.length; });
 }
 
 /* ================= Build the hardware ================= */
@@ -4174,6 +4309,7 @@ function prevTokAtCursor() {
   const edPrev = ed => rowOf(ed)[ed.i - 1];
   if (cur === home) return home.sel !== null ? undefined : edPrev(home.ed);
   if (cur === yeqScr) return edPrev(YE[yeqScr.sel]);
+  if (cur === seqScr) return edPrev(SQ[seqScr.sel]);
   if (cur === solverScr) {
     if (solverScr.state === 'eq') return edPrev(CL() ? SOLV.e1 : solverScr.eds()[Math.min(solverScr.sel, 1)]);
     const v = solverScr.vars[solverScr.sel]; return solverScr.fresh || !v ? undefined : tk(v.t, solverScr.c);
@@ -4207,6 +4343,7 @@ document.addEventListener('keydown', e => {
     if (typeof t === 'string' && /^[0-9.]$/.test(t)) { e.preventDefault(); highlight('comma'); S.second = false; if (!S.alock) S.alpha = false; dispatch('ᴇ'); return; }
   }
   if (e.key === ' ') { e.preventDefault(); S.second = false; if (!S.alock) S.alpha = false; dispatch(' '); return; }   // Space = ALPHA 0
+  if (SET.seq && /^[nuvw]$/.test(e.key)) { e.preventDefault(); S.second = false; if (!S.alock) S.alpha = false; dispatch(e.key === 'n' ? N_ : e.key); return; }   // small n, u, v, w: the sequence letters
   if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); S.second = false; if (!S.alock) S.alpha = false; dispatch(e.key.toUpperCase()); }
   else if (e.key === '!') { e.preventDefault(); dispatch('!'); }
 });
