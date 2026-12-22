@@ -1702,6 +1702,10 @@ function put(b, r, c, str, o = {}) {
   if (r < 0 || r >= R) return;
   for (const ch of D(str)) { if (c >= 0 && c < W) b[r][c] = { c:ch, inv:!!o.inv, col:o.col || '' }; c++; }
 }
+function putTitle(b, t) {                             // title of a STAT form or result: centred, white on black; returns the indent of the lines below it
+  if (CL()) { put(b, 0, 0, t); return 0; }
+  t = t.trim(); put(b, 0, Math.max(0, (W - [...D(t)].length) >> 1), t, { inv:true }); return 1;
+}
 function putField(b, r, x, toks, focus, c) {
   const avail = W - x, text = D(toks.join(''));
   const off = focus ? D(toks.slice(0, c).join('')).length : 0, scroll = Math.max(0, off - avail + 1);
@@ -1976,7 +1980,7 @@ const MENUS = {
     ['ZStandard', zoomGo(() => setWin(-10, 10, 1, -10, 10, 1))],
     ['ZTrig', zoomGo(() => isDeg() ? setWin(-352.5, 352.5, 90, -4, 4, 1) : setWin(-6.152285613, 6.152285613, Math.PI / 2, -4, 4, 1))],
     ['ZInteger', zoomGo(() => CL() ? setWin(-47, 47, 10, -31, 31, 10) : setWin(-160, 159, 10, -105, 105, 10))],
-    ['ZoomStat', () => notAvail('ZOOMSTAT')()],
+    ['ZoomStat', () => CL() ? notAvail('ZOOMSTAT')() : zoomStat()],
     ['ZoomFit', zoomGo(zoomFit)],
   ]}],
 };
@@ -2168,7 +2172,7 @@ const yeqScr = {
     edInput(ed, a);
   },
   draw(g) {
-    [['Plot1', 13], ['Plot2', 72], ['Plot3', 131]].forEach(([t, x]) => stext(g, t, x, 2, '#000'));
+    [['Plot1', 13], ['Plot2', 72], ['Plot3', 131]].forEach(([t, x], i) => { const on = PLOTS[i].on; if (on) { g.fillStyle = '#000'; g.fillRect(x - 2, 1, swidth(t) + 4, 15); } stext(g, t, x, 2, on ? '#fff' : '#000'); });
     const rows = Y.map(r => lay(r, 0, false)), hs = rows.map(L => Math.max(19, Math.max(L.asc, 15) + Math.max(L.desc, 1) + 3));
     let top = 18; for (let i = 0; i < this.sel; i++) top += hs[i];
     let y = 18 - Math.max(0, top + hs[this.sel] - GH);
@@ -2639,6 +2643,7 @@ const graphScr = {
   reset() { this.trace = false; this.calc = null; this.inp = null; this.result = null; this.shade = null; this.marks = []; },
   startTrace() {
     const f = activeFns();
+    if (!f.length && PLOTS.some(p => p.on)) return notAvail('TRACE A PLOT')();
     this.trace = true; this.calc = null; this.inp = null; this.result = null;
     this.tx = this.snap((WIN.xmin + WIN.xmax) / 2);
     if (!f.includes(this.fi)) this.fi = f.length ? f[0] : 0;
@@ -2721,6 +2726,7 @@ const graphScr = {
     return this.trace ? 'TRACE' : '';
   },
   draw(g) {
+    const plots = PLOTS.filter(p => p.on);
     /* CE layout: grey border with the graph window inset, text rows above and below it */
     g.fillStyle = '#e1e1e1'; g.fillRect(0, 0, GW, GH);
     const { xmin, xmax, ymin, ymax, xscl, yscl } = WIN;
@@ -2741,10 +2747,15 @@ const graphScr = {
     const ox = X(0), oy = Yp(0);
     g.beginPath();
     if (oy >= 0 && oy <= PH) { g.moveTo(0, Math.round(oy) + .5); g.lineTo(PW, Math.round(oy) + .5);
-      if (xscl > 0 && (xmax - xmin) / xscl < 300) for (let k = Math.ceil(xmin / xscl); k <= xmax / xscl; k++) { const px = Math.round(X(k * xscl)) + .5; g.moveTo(px, oy - 2.5); g.lineTo(px, oy + 2.5); } }
+      if (plots.length && xscl > 0 && (xmax - xmin) / xscl > PW / 2) { for (const d of [-1, 1]) { g.moveTo(0, Math.round(oy) + .5 + d); g.lineTo(PW, Math.round(oy) + .5 + d); } }
+      else if (xscl > 0 && (xmax - xmin) / xscl < 300) for (let k = Math.ceil(xmin / xscl); k <= xmax / xscl; k++) { const px = Math.round(X(k * xscl)) + .5; g.moveTo(px, oy - 2.5); g.lineTo(px, oy + 2.5); } }
+    else if (plots.length && xscl > 0 && (xmax - xmin) / xscl < PW / 2) for (let k = Math.ceil(xmin / xscl); k <= xmax / xscl; k++) { const px = Math.round(X(k * xscl)) + .5, e = oy < 0 ? 0 : PH; g.moveTo(px, e); g.lineTo(px, e ? PH - 3 : 3); }
     if (ox >= 0 && ox <= PW) { g.moveTo(Math.round(ox) + .5, 0); g.lineTo(Math.round(ox) + .5, PH);
-      if (yscl > 0 && (ymax - ymin) / yscl < 300) for (let k = Math.ceil(ymin / yscl); k <= ymax / yscl; k++) { const py = Math.round(Yp(k * yscl)) + .5; g.moveTo(ox - 2.5, py); g.lineTo(ox + 2.5, py); } }
+      if (plots.length && yscl > 0 && (ymax - ymin) / yscl > PH / 2) { for (const d of [-1, 1]) { g.moveTo(Math.round(ox) + .5 + d, 0); g.lineTo(Math.round(ox) + .5 + d, PH); } }
+      else if (yscl > 0 && (ymax - ymin) / yscl < 300) for (let k = Math.ceil(ymin / yscl); k <= ymax / yscl; k++) { const py = Math.round(Yp(k * yscl)) + .5; g.moveTo(ox - 2.5, py); g.lineTo(ox + 2.5, py); } }
+    else if (plots.length && yscl > 0 && (ymax - ymin) / yscl < PH / 2) for (let k = Math.ceil(ymin / yscl); k <= ymax / yscl; k++) { const py = Math.round(Yp(k * yscl)) + .5, e = ox < 0 ? 0 : PW; g.moveTo(e, py); g.lineTo(e ? PW - 3 : 3, py); }
     g.stroke();
+    drawPlots(g, plots, X, Yp);
     const step = WIN.xres || 1;
     activeFns().forEach(i => {
       const f = this.fn(i);
@@ -2784,7 +2795,7 @@ const graphScr = {
 };
 
 /* ================= STAT screens ================= */
-const fmtList = L => '{' + L.map(fmt).join(' ') + '}';
+const fmtList = L => '{' + L.map(v => fmt(v)).join(' ') + '}';
 const fmtVal = v => v === undefined || v === null ? '' : isL(v) ? fmtList(v) : typeof v === 'number' ? fmt(v) : String(v);
 
 /* ---- scrolling results screen (1-Var Stats, regressions, tests) ---- */
@@ -2800,7 +2811,7 @@ const resultScr = {
   },
   render() {
     const b = blank(), L = this.res.lines;
-    put(b, 0, 0, this.res.title);
+    putTitle(b, this.res.title);
     for (let r = 0; r < R - 1 && this.top + r < L.length; r++) {
       const [lab, v] = L[this.top + r], more = r === R - 2 && this.top + r < L.length - 1, less = r === 0 && this.top > 0;
       put(b, r + 1, 0, less ? '↑' : more ? '↓' : ' ');
@@ -2934,13 +2945,13 @@ const statWiz = {
   },
   render() {
     const b = blank(); let cursor = null;
-    put(b, 0, 0, this.name);
+    const ind = putTitle(b, this.name);
     const rows = this.rows();
     for (let r = 0; r < R - 1 && this.top + r < rows.length; r++) {
       const i = this.top + r, row = rows[i], [t, k, lab, opts] = row, y = r + 1, focus = i === this.sel;
-      if (t === 'calc') { put(b, y, 0, 'Calculate', { inv:focus && S.blink }); continue; }
-      put(b, y, 0, lab + ':');
-      const x0 = llen(lab) + 1;
+      if (t === 'calc') { put(b, y, ind, 'Calculate', { inv:focus && S.blink }); continue; }
+      put(b, y, ind, lab + ':');
+      const x0 = ind + llen(lab) + 1;
       if (t === 'choice' || t === 'inpt') {
         const act = t === 'inpt' ? this.st.inpt : this.st.v[k]; let x = x0;
         opts.forEach((o, j) => { put(b, y, x, o, { inv:(act === j) !== (focus && this.opt === j && S.blink) }); x += llen(o) + 1; });
@@ -2982,7 +2993,7 @@ const listEd = {
     if (a === '@down') { if (this.r < Ls.length) this.r++; this.clampR(); return; }
     if (a === '@left' || a === '@right') {
       this.c = Math.max(0, Math.min(5, this.c + (a === '@left' ? -1 : 1)));
-      if (this.c < this.coff) this.coff = this.c; if (this.c > this.coff + 2) this.coff = this.c - 2;
+      const nc = CL() ? 2 : 4; if (this.c < this.coff) this.coff = this.c; if (this.c > this.coff + nc) this.coff = this.c - nc;
       if (this.r >= 0) this.clampR(); return;
     }
     if (a === '@del') { if (this.r >= 0 && this.r < Ls.length) Ls.splice(this.r, 1); this.clampR(); return; }
@@ -2991,31 +3002,229 @@ const listEd = {
     if (a[0] !== '@') this.inp = [a];
   },
   draw(g) {
-    const CW = 106, HH = 17, RH = 15, NR = 11;
-    g.fillStyle = '#d4d4d4';
-    for (let r = 1; r < NR; r++) g.fillRect(0, HH + r * RH, 320, 1);
-    for (let k = 0; k < 3; k++) {
-      const ci = this.coff + k, name = LNAMES[ci], Ls = LISTS[name], x0 = k * CW + 1, selCol = ci === this.c;
-      if (selCol && this.r < 0) { g.fillStyle = '#000'; g.fillRect(x0, 0, CW - 1, HH); }
-      stext(g, name, x0 + ((CW - swidth(name)) >> 1), 1, selCol && this.r < 0 ? '#fff' : '#000');
+    const CW = 59, X0 = 3, HH = 18, RH = 14, NR = 11, NC = 5, BOT = HH + 1 + NR * RH;
+    g.fillStyle = '#e4e4e4';
+    for (let r = 1; r < NR; r++) g.fillRect(X0, HH + r * RH, 317, 1);
+    for (let k = 0; k < NC && this.coff + k < LNAMES.length; k++) {
+      const ci = this.coff + k, name = LNAMES[ci], Ls = LISTS[name], x0 = X0 + k * CW + 2, selCol = ci === this.c;
+      if (selCol && this.r < 0) { g.fillStyle = '#000'; g.fillRect(x0, 0, CW - 2, HH); }
+      stext(g, name, x0 + 1, 3, selCol && this.r < 0 ? '#fff' : '#000');
       for (let r = 0; r < NR; r++) {
         const ri = this.top + r, y0 = HH + 1 + r * RH, sel = selCol && ri === this.r;
-        if (sel) { g.fillStyle = '#000'; g.fillRect(x0, y0, CW - 2, RH - 1); }
-        if (ri < Ls.length) stext(g, fmtShort(Ls[ri], 9), x0 + 3, y0, sel ? '#fff' : '#000');
+        if (sel) { g.fillStyle = '#000'; g.fillRect(x0, y0, CW - 2, RH); }
+        if (ri < Ls.length) stext(g, fmtShort(Ls[ri], 6), x0 + 6, y0, sel ? '#fff' : '#000');
+        else if (ri === Ls.length) { g.fillStyle = sel ? '#fff' : '#000'; for (let j = 0; j < 6; j++) g.fillRect(x0 + 6 + 8 * j, y0 + 8, 6, 2); }
       }
     }
+    stext(g, String(this.c + 1), 309, 3, '#000');
     g.fillStyle = '#000';
-    g.fillRect(0, HH, 320, 1); g.fillRect(0, HH + NR * RH, 320, 1);
-    for (let k = 1; k < 3; k++) g.fillRect(k * CW, 0, 1, HH + NR * RH);
+    g.fillRect(X0, HH - 1, 317, 2); g.fillRect(X0, BOT, 317, 2);
+    for (let k = 0; k <= NC; k++) g.fillRect(X0 + k * CW, 0, 2, BOT + 2);
     const Ls = LISTS[this.name];
-    let bottom = this.r < 0 ? this.name + '=' : this.name + '(' + (this.r + 1) + ')=';
+    const bx = stext(g, this.r < 0 ? this.name : this.name + '(' + (this.r + 1) + ')', 4, GH - 17, '#000');
+    let bottom = '=';
     if (this.inp !== null) bottom += this.inp.join('');
     else if (this.r < 0) bottom += Ls.length ? fmtList(Ls) : '';
     else if (this.r < Ls.length) bottom += fmt(Ls[this.r]);
-    const vis = D(bottom), shown = vis.length > 26 ? vis.slice(0, 25) + '…' : vis, end = ltext(g, shown, 2, GH - 18, '#000');
+    const vis = D(bottom), room = Math.floor((318 - bx) / 12), shown = vis.length > room ? vis.slice(0, room - 1) + '…' : vis, end = ltext(g, shown, bx, GH - 18, '#000');
     if (this.inp !== null) drawCursorAt(g, { x:Math.min(end, 306), base:GH - 3, lvl:0 });
   }
 };
+
+/* ================= STAT PLOT (CE): plot setup, the four kinds of statistical graphs, ZoomStat ================= */
+const PCOL = [['BLUE','#0000ff'],['RED','#ff0000'],['BLACK','#000000'],['MAGENTA','#ff00ff'],['GREEN','#009f00'],['ORANGE','#ff8f20'],['BROWN','#b62000'],['NAVY','#000086']];
+const PICONS = [
+`.....................
+#...................
+#.................##.
+#.................##.
+#........##..........
+#........##..........
+#.....##......##.....
+#.....##......##.....
+#..##................
+#..##................
+#....................
+#####################`,
+`#....................
+#..............###...
+#.............#####..
+#............###.###.
+#........######...###
+#......#######.....##
+#.....######.........
+#....###.............
+#...###..............
+#..###...............
+#..##................
+#####################`,
+`.....................
+....######...........
+....##..##...........
+....##..##...........
+....##..#####........
+....##..#######......
+....##..##..####.....
+....##..##..#####....
+######..##..#########
+##..##..##..##..##.##
+##..##..##..##..##.##
+#####################`,
+`#...######...........
+#...######...........
+#...##.#.##..........
+##..##.#.##..#...#...
+######.#.####.#.#.#..
+######.#.####.#.#.#..
+##..##.#.##..#...#...
+#...##.#.##..........
+#...######...........
+#...######...........
+#....................
+#####################`,
+`#..############......
+#..############......
+#..##...##...##....##
+##.##...##...##....##
+#####...##...########
+#####...##...########
+##.##...##...##....##
+#..##...##...##....##
+#..############......
+#..############......
+#....................
+#####################`,
+`#...............####.
+#...............####.
+#..............##....
+#.............##.....
+#..........####......
+#.........####.......
+#......######........
+#.....#####..........
+#...####.............
+#...##...............
+#...#................
+#####################`].map(t => t.split('\n'));
+const plotDef = i => ({ on:false, type:0, X:['L₁'], Y:['L₂'], F:['1'], axis:0, mark:0, col:i });
+const PLOTS = [0, 1, 2].map(plotDef);
+const plotIcon = (g, k, x, y, c) => { g.fillStyle = c; PICONS[k].forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') g.fillRect(x + i, y + j, 1, 1); }); };
+const plotLists = p => {                                   // the numbers of one plot, errors as on the calculator
+  const xs = needList(evaluate(p.X).v); if (!xs.length) err('STAT');
+  if (p.type < 2) { const ys = needList(evaluate(p.Y).v); if (ys.length !== xs.length) err('DIM MISMATCH'); return { xs, ys }; }
+  if (p.type === 5) { const v = xs.slice().sort((a, b) => a - b), n = v.length, z = v.map((_, i) => invNormStd((i + .5) / n)); return p.axis ? { xs:z, ys:v } : { xs:v, ys:z }; }
+  const f = evaluate(p.F).v; if (isL(f) && f.length !== xs.length) err('DIM MISMATCH');
+  const vs = []; xs.forEach((x, i) => { const k = isL(f) ? f[i] : f; for (let j = 0; j < k; j++) vs.push(x); });
+  if (!vs.length) err('STAT');
+  return { xs:vs };
+};
+const histCounts = (xs, x0, scl, n) => { const c = Array(n).fill(0); xs.forEach(x => { const k = Math.floor((x - x0) / scl + 1e-9); if (k >= 0 && k < n) c[k]++; }); return c; };
+function zoomStat() {
+  try {
+    const on = PLOTS.filter(p => p.on), D2 = on.map(plotLists), hist = on.findIndex(p => p.type === 2);
+    if (on.length && hist >= 0) {                          // a histogram fixes the window: whole bars from the smallest value on
+      const all = [].concat(...D2.filter((d, i) => on[i].type > 1 && on[i].type < 5).map(d => d.xs)), n = D2[hist].xs.length;
+      const lo = Math.min(...all), hi = Math.max(...all), scl = (hi - lo) / Math.max(1, Math.round(1 + Math.log2(n))) || 1;
+      const top = Math.max(...on.map((p, i) => p.type === 2 ? Math.max(...histCounts(D2[i].xs, lo, scl, 60)) : 0));
+      setWin(lo, hi + scl, scl, -.3 * top, 1.17 * top, 1);
+    } else if (on.length) {
+      const xs = [].concat(...D2.map(d => d.xs)), ys = [].concat(...D2.map(d => d.ys || [])), mm = v => [Math.min(...v), Math.max(...v)];
+      let [a, b] = mm(xs); const w = (b - a) * .1 || 1; WIN.xmin = a - w; WIN.xmax = b + w;
+      if (ys.length) { [a, b] = mm(ys); const h = (b - a) * .17 || 1; WIN.ymin = a - h; WIN.ymax = b + h; }
+    }
+    graphScr.reset(); setScreen(graphScr);
+  } catch (e) { isCalcErr(e); showError(e.message, null, home); }
+}
+function drawPlots(g, plots, X, Yp) {
+  const r = Math.round, sq = (x, y, m) => { x = r(x); y = r(y);
+    if (m === 0) { g.fillRect(x - 3, y - 3, 7, 2); g.fillRect(x - 3, y + 2, 7, 2); g.fillRect(x - 3, y - 3, 2, 7); g.fillRect(x + 2, y - 3, 2, 7); }
+    else if (m === 1) { g.fillRect(x - 3, y, 7, 1); g.fillRect(x, y - 3, 1, 7); }
+    else g.fillRect(x - (m === 2 ? 1 : 0), y - (m === 2 ? 1 : 0), m === 2 ? 3 : 1, m === 2 ? 3 : 1); };
+  let boxes = 0;
+  plots.forEach(p => {
+    let d; try { d = plotLists(p); } catch (e) { isCalcErr(e); return; }
+    g.fillStyle = PCOL[p.col][1];
+    if (p.type < 2 || p.type === 5) {
+      if (p.type === 1) { g.strokeStyle = PCOL[p.col][1]; g.lineWidth = 2; g.beginPath(); d.xs.forEach((x, i) => i ? g.lineTo(X(x), Yp(d.ys[i])) : g.moveTo(X(x), Yp(d.ys[i]))); g.stroke(); }
+      d.xs.forEach((x, i) => sq(X(x), Yp(d.ys[i]), p.mark));
+    } else if (p.type === 2) {
+      const { xmin, xmax, xscl } = WIN, n = Math.min(400, Math.ceil((xmax - xmin) / xscl - 1e-9)), c = histCounts(d.xs, xmin, xscl, n), y0 = r(Yp(0));
+      c.forEach((k, i) => { if (!k) return; const a = r(X(xmin + i * xscl)), b = r(X(xmin + (i + 1) * xscl)), y = r(Yp(k)); g.fillRect(a, y, b - a + 2, 2); g.fillRect(a, y, 2, y0 - y); g.fillRect(Math.min(b, PW - 2), y, 2, y0 - y); });
+      g.fillRect(0, y0, PW, 2);
+    } else {
+      const v = d.xs.slice().sort((a, b) => a - b), q = quartiles(v), w = 1.5 * (q.q3 - q.q1), inn = p.type === 3 ? v.filter(x => x >= q.q1 - w && x <= q.q3 + w) : v;
+      const cy = 31 + 52 * boxes++, l = r(X(inn[0])), h = r(X(inn[inn.length - 1])), a = r(X(q.q1)), m = r(X(q.med)), b = r(X(q.q3));
+      g.fillRect(a, cy - 19, b - a + 2, 2); g.fillRect(a, cy + 17, b - a + 2, 2); [a, m, b].forEach(x => g.fillRect(x, cy - 19, 2, 38));
+      g.fillRect(l, cy - 1, a - l, 2); g.fillRect(b, cy - 1, h - b, 2); g.fillRect(l, cy - 4, 2, 8); g.fillRect(h, cy - 4, 2, 8);
+      if (p.type === 3) v.filter(x => x < q.q1 - w || x > q.q3 + w).forEach(x => sq(X(x), cy, p.mark));
+    }
+  });
+}
+/* ---- 2nd Y= : the list of the three plots ---- */
+const plotMenu = {
+  canvas:true, sel:0, back:null,
+  key(a) {
+    if (a === '@up') this.sel = (this.sel + 4) % 5; else if (a === '@down') this.sel = (this.sel + 1) % 5;
+    else if (a === '@clear') setScreen(home);
+    else if (a === '@enter') this.choose(this.sel);
+    else if (/^[1-5]$/.test(a)) this.choose(+a - 1);
+  },
+  choose(i) { if (i < 3) return plotScr.open(i); setScreen(home); home.key(i === 3 ? 'PlotsOff ' : 'PlotsOn '); },
+  draw(g) {
+    const line = (y, t, inv) => { if (inv) { g.fillStyle = '#000'; g.fillRect(4, y - 1, 12 * inv, 18); } ltext(g, t.slice(0, inv), 4, y, '#fff'); ltext(g, t.slice(inv), 4 + 12 * inv, y, '#000'); };
+    line(9, 'STAT PLOTS', 10);
+    PLOTS.forEach((p, i) => {
+      const y = 29 + 39 * i; line(y, `${i + 1}:Plot${i + 1}…${p.on ? 'On' : 'Off'}`, this.sel === i ? 2 : 0);
+      plotIcon(g, p.type, 28, y + 20, PCOL[p.col][1]);
+      stext(g, D(p.X.join('')), 56, y + 19, '#000'); if (p.type !== 5) stext(g, D((p.type < 2 ? p.Y : p.F).join('')), 101, y + 19, '#000');
+      if ([0, 1, 3, 5].includes(p.type)) { g.fillStyle = '#000'; if (p.mark === 0) { g.fillRect(147, y + 24, 5, 5); g.fillStyle = '#fff'; g.fillRect(149, y + 26, 1, 1); } else g.fillRect(148, y + 25, 3, 3); }
+    });
+    line(146, '4:PlotsOff', this.sel === 3 ? 2 : 0); line(165, '5:PlotsOn', this.sel === 4 ? 2 : 0);
+  }
+};
+/* ---- setup of one plot ---- */
+const plotScr = {
+  canvas:true, i:0, sel:1, c:0, fresh:true, opt:0,
+  open(i) { this.i = i; this.sel = 1; this.focus(); setScreen(this); },
+  rows() {
+    const t = PLOTS[this.i].type, r = [['tab', 'tab'], ['opt', 'on', '', 2], ['opt', 'type', 'Type:', 6]];
+    if (t === 5) r.push(['fld', 'X', 'Data List:'], ['opt', 'axis', 'Data Axis:', 2]); else r.push(['fld', 'X', 'Xlist:'], t < 2 ? ['fld', 'Y', 'Ylist:'] : ['fld', 'F', 'Freq :']);
+    if (t !== 2 && t !== 4) r.push(['opt', 'mark', 'Mark :', 4]);
+    r.push(['col', 'col', 'Color:']); return r;
+  },
+  val(k) { const p = PLOTS[this.i]; return k === 'on' ? (p.on ? 0 : 1) : p[k]; },
+  focus() { const r = this.rows()[this.sel]; this.fresh = true; if (r[0] === 'tab') this.opt = this.i; else if (r[0] === 'opt') this.opt = this.val(r[1]); else if (r[0] === 'fld') this.c = PLOTS[this.i][r[1]].length; },
+  key(a) {
+    const p = PLOTS[this.i], rows = this.rows(), r = rows[this.sel];
+    if (a === '@up' || a === '@down' || (a === '@enter' && (r[0] === 'fld' || r[0] === 'col'))) { this.sel = Math.max(0, Math.min(rows.length - 1, this.sel + (a === '@up' ? -1 : 1))); this.focus(); return; }
+    if (r[0] === 'fld') { freshEdit(this, p[r[1]], a); return; }
+    const d = a === '@left' ? -1 : a === '@right' ? 1 : 0;
+    if (r[0] === 'col') { p.col = (p.col + d + PCOL.length) % PCOL.length; return; }
+    const n = r[0] === 'tab' ? 3 : r[3];
+    if (d) this.opt = Math.max(0, Math.min(n - 1, this.opt + d));
+    else if (a === '@enter') { if (r[0] === 'tab') this.i = this.opt; else if (r[1] === 'on') p.on = this.opt === 0; else p[r[1]] = this.opt; }
+  },
+  draw(g) {
+    const p = PLOTS[this.i], rows = this.rows(), Y0 = [6, 29, 49, 68, 88, 107, 127];
+    const lit = (k, j, act) => (j === act) !== (rows[this.sel][1] === k && this.opt === j && S.blink);
+    ['Plot1', 'Plot2', 'Plot3'].forEach((t, j) => { const x = 5 + 47 * j, inv = lit('tab', j, this.i); if (inv) { g.fillStyle = '#000'; g.fillRect(x - 1, 5, swidth(t) + 3, 14); } stext(g, t, x, 6, inv ? '#fff' : '#000'); });
+    rows.forEach((r, i) => {
+      if (!i) return; const [t, k, lab] = r, y = Y0[i]; let x = ltext(g, lab, 4, y, '#000'); const act = t === 'opt' ? this.val(k) : 0;
+      const word = (w, j) => { const inv = lit(k, j, act), n = [...w].length; if (inv) { g.fillStyle = '#000'; g.fillRect(x, y - 1, 12 * n, 18); } ltext(g, w, x, y, inv ? '#fff' : '#000'); x += 12 * n + 12; };
+      if (k === 'on') { word('On', 0); word('Off', 1); }
+      else if (k === 'axis') { word('X', 0); word('Y', 1); }
+      else if (k === 'type') for (let j = 0; j < 6; j++) { const ix = 67 + Math.round(31.4 * j), inv = lit(k, j, act); if (inv) { g.fillStyle = '#000'; g.fillRect(ix - 2, y - 1, 25, 16); } plotIcon(g, j, ix, y + 1, inv ? '#fff' : '#000'); }
+      else if (k === 'mark') for (let j = 0; j < 4; j++) { const inv = lit(k, j, act), mx = x + 6 + 24 * j; if (inv) { g.fillStyle = '#000'; g.fillRect(x + 24 * j, y - 1, 12, 18); } g.fillStyle = inv ? '#fff' : '#000';
+        if (j === 0) { g.fillRect(mx - 3, y + 5, 7, 2); g.fillRect(mx - 3, y + 10, 7, 2); g.fillRect(mx - 3, y + 5, 2, 7); g.fillRect(mx + 2, y + 5, 2, 7); }
+        else if (j === 1) { g.fillRect(mx - 4, y + 8, 9, 1); g.fillRect(mx, y + 4, 1, 9); } else { const w = j === 2 ? 3 : 1; g.fillRect(mx - (w >> 1), y + 8 - (w >> 1), w, w); } }
+      else if (t === 'fld') { const s2 = p[k], cur2 = ltext(g, s2.join(''), x, y, '#000'); if (i === this.sel) drawCursorAt(g, { x:this.fresh ? x : Math.min(cur2, x + 12 * D(s2.slice(0, this.c).join('')).length), base:y + 15, lvl:0 }); }
+      else if (t === 'col') { const [nm, h] = PCOL[p.col]; g.fillStyle = '#000'; g.fillRect(x, y - 2, 108, 18); g.fillStyle = h; g.fillRect(x + 1, y - 1, 106, 16); ltext(g, nm, x + ((108 - 12 * nm.length) >> 1), y - 1, '#fff');
+        if (i === this.sel && S.blink) { stext(g, '◄', x + 4, y, '#fff'); stext(g, '►', x + 96, y, '#fff'); } }
+    });
+  }
+};
+CMDS['PlotsOff '] = a => { (a.length ? a.map(x => PLOTS[evaluate(x).v - 1] || err('DOMAIN')) : PLOTS).forEach(p => { p.on = false; }); return DONE; };
+CMDS['PlotsOn '] = a => { (a.length ? a.map(x => PLOTS[evaluate(x).v - 1] || err('DOMAIN')) : PLOTS).forEach(p => { p.on = true; }); return DONE; };
 
 /* ---- menus: STAT, LIST (2nd STAT), VARS ▸ Statistics… ---- */
 const wiz = name => () => statWiz.open(name);
@@ -3160,7 +3369,7 @@ const CHEVRON = '<svg width="22" height="13" viewBox="0 0 22 13"><path d="M2.5 1
 const SQRTICON = '<svg width="19" height="13" viewBox="0 0 19 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7.6 3.4 6.4 6.2 11.6 10.2 1.6H18"/></svg>';
 const FRACICON = '<svg width="9" height="14" viewBox="0 0 9 14" style="vertical-align:-2px" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.6" y="1" width="5.8" height="3.8"/><path d="M.6 7.2h7.8"/><rect x="1.6" y="9.6" width="5.8" height="3.8"/></svg>';
 const KEYDEFS = [
-  ['yequ','y=','light fn',lt(0,504,20),'@yeq','stat plot','@menu:STATPLOT','f1','@pop:0'],
+  ['yequ','y=','light fn',lt(0,504,20),'@yeq','stat plot','@statplot','f1','@pop:0'],
   ['window','window','light fn fnsm',lt(1,504,20),'@window','tblset','@tblset','f2','@pop:1'],
   ['zoom','zoom','light fn',lt(2,504,20),'@zoom','format','@stub:FORMAT','f3','@pop:2'],
   ['trace','trace','light fn',lt(3,504,20),'@trace','calc','@menu:CALC','f4','@pop:3'],
@@ -3265,6 +3474,7 @@ function dispatch(act) {
   else if (act === '@window') go(winScr);
   else if (act === '@tblset') go(tblsetScr);
   else if (act === '@graph') { leaveCur(); graphScr.reset(); setScreen(graphScr); }
+  else if (act === '@statplot') { leaveCur(); if (CL()) menu.open('STATPLOT'); else { plotMenu.sel = 0; setScreen(plotMenu); } }
   else if (act === '@trace') { leaveCur(); setScreen(graphScr); graphScr.startTrace(); }
   else if (act === '@table') go(tableScr);
   else if (act === '@solve') { if (cur === solverScr) cur.key(act); else go(solverScr); }
@@ -3697,7 +3907,7 @@ function bclr() { B84.fill(0); }
 /* Turning either calculator OFF and ON again restarts it completely — the same state as reloading the page */
 function resetAll() {
   home.hist = []; home.entries = []; home.eIdx = -1; home.ed = newEd(); home.sel = null; home.cOff = 0; ANS = 0;
-  Object.keys(V).forEach(k => delete V[k]);
+  Object.keys(V).forEach(k => delete V[k]); PLOTS.forEach((p, i) => Object.assign(p, plotDef(i)));
   LNAMES.forEach(n => { LISTS[n] = []; }); Object.keys(MATS).forEach(k => delete MATS[k]);
   Y.forEach((r, i) => { r.length = 0; YE[i].path = []; YE[i].i = 0; });
   setWin(-10, 10, 1, -10, 10, 1); WIN.xres = 1; delete WIN.tstep; Object.assign(TBL, { start:0, step:1, indpnt:'Auto', depend:'Auto' });
