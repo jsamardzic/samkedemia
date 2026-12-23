@@ -11,7 +11,7 @@
             function go() { if (!r.classList.contains('wait')) return; r.classList.remove('wait'); document.dispatchEvent(new Event('hero-in')); }
             setTimeout(go, 3000);
             document.addEventListener('DOMContentLoaded', function() {
-                var photo = document.querySelector('.you-box > img');
+                var photo = document.querySelector('.you-box img');
                 Promise.all([document.fonts ? document.fonts.ready : 0, photo && photo.decode ? photo.decode().catch(function() {}) : 0]).then(go);
                 setTimeout(go, 1200);
             });
@@ -1836,7 +1836,8 @@
         /* Photo: fades out into the logo row */
         .hero-you { grid-area: 1 / 2 / 6 / 3; align-self: stretch; position: relative; width: 100%; min-height: 460px; }
         .you-box { position: absolute; left: 50%; bottom: -64px; height: min(100%, 48cqi); aspect-ratio: 1100 / 1265; transform: translateX(var(--x, -46%)); }
-        .you-box > img { position: relative; display: block; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(#000 62%, transparent 95%); mask-image: linear-gradient(#000 62%, transparent 95%); }
+        .you-shadow { position: relative; display: block; height: 100%; filter: drop-shadow(0 6px 8px rgba(12, 56, 64, 0.18)) drop-shadow(10px 22px 30px rgba(12, 56, 64, 0.32)); }
+        .you-shadow > img { display: block; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(#000 62%, transparent 95%); mask-image: linear-gradient(#000 62%, transparent 95%); }
         html.enter .you-box { animation: you-in 0.9s cubic-bezier(0.25, 0.8, 0.25, 1) 0.1s backwards; }
         @keyframes you-in { from { opacity: 0; transform: translate(var(--x, -46%), 12px); } }
 
@@ -1851,11 +1852,18 @@
         .doodle-5 { left: 95.5%; top: 51%; --r: 6deg; animation-duration: 6.5s; animation-delay: -4s; }
         @keyframes doodle { from { transform: translateY(5px) rotate(0deg); } to { transform: translateY(-7px) rotate(var(--r)); } }
 
+        /* Computers: he stands a bit taller than the title column, the drawings move in with him */
+        @media (min-width: 981px) {
+            .you-box { height: min(100% + 30px, 51cqi); }
+            .doodle-2 { left: -3%; top: 32%; } .doodle-4 { left: 78%; top: 20%; } .doodle-5 { left: 87%; top: 38%; }
+        }
+        @media (min-width: 1400px) { .hero-you { --x: -45%; } .you-box { height: min(100% + 30px, 52cqi); } }
+        @media (min-width: 1700px) { .hero-you { --x: -42%; } .you-box { height: min(100% + 30px, 58cqi); } }
+
         /* Narrow computer windows: the line takes two rows, so it stays clear of the drawings */
         @media (min-width: 981px) and (max-width: 1140px) {
             .hero-proof { font-size: 18px; --f: 46px; }
             .hero-proof > span:last-child { max-width: 19em; }
-            .doodle-2 { left: -3%; top: 32%; } .doodle-5 { left: 94%; }
         }
         @media (max-width: 980px) {
             .hero { padding-top: 100px; }
@@ -1925,7 +1933,7 @@
                 <div class="hero-actions">
                     <a href="https://wa.me/32490100821" target="_blank" class="hero-cta"><i class="bi bi-whatsapp"></i>Get started now</a>
                 </div>
-                <div class="hero-you"><div class="you-box"><span class="doodle doodle-1" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-2" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-3" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-4" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-5" aria-hidden="true"><svg><use/></svg></span><img src="images/opt/jovan-photo.webp" width="1100" height="1265" alt="Jovan, tutor at Samkedemia" fetchpriority="high"></div></div>
+                <div class="hero-you"><div class="you-box"><span class="doodle doodle-1" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-2" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-3" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-4" aria-hidden="true"><svg><use/></svg></span><span class="doodle doodle-5" aria-hidden="true"><svg><use/></svg></span><span class="you-shadow"><img src="images/opt/jovan-photo.webp" width="1100" height="1265" alt="Jovan, tutor at Samkedemia" fetchpriority="high"></span></div></div>
             </div>
         </div>
         <!-- Trusted By Logos (Rotating) -->
