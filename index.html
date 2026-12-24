@@ -1812,6 +1812,16 @@
             -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 94%);
             mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 94%);
         }
+        /* Curved screen: the light falls off towards the sides, and the sides are out of focus. Over the grid, under the content.
+           No mask, opacity or filter on .hero-edge itself: any of them switches the backdrop blur off */
+        .hero-edge { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+        .hero-edge i { position: absolute; top: 0; bottom: 0; width: 26%; -webkit-backdrop-filter: blur(var(--edge-blur, 3px)); backdrop-filter: blur(var(--edge-blur, 3px)); }
+        .hero-edge i:nth-child(1) { left: 0; -webkit-mask-image: linear-gradient(to right, #000 35%, transparent), linear-gradient(to bottom, #000 55%, transparent 94%); mask-image: linear-gradient(to right, #000 35%, transparent), linear-gradient(to bottom, #000 55%, transparent 94%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+        .hero-edge i:nth-child(2) { right: 0; -webkit-mask-image: linear-gradient(to left, #000 35%, transparent), linear-gradient(to bottom, #000 55%, transparent 94%); mask-image: linear-gradient(to left, #000 35%, transparent), linear-gradient(to bottom, #000 55%, transparent 94%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+        .hero-edge::after { content: ''; position: absolute; inset: 0; opacity: var(--edge-dark, 0.2); background: radial-gradient(ellipse 75% 90% at 50% 52%, rgba(var(--edge-rgb, 22, 24, 28), 0) 60%, rgba(var(--edge-rgb, 22, 24, 28), 0.4) 120%), linear-gradient(to right, rgba(var(--edge-rgb, 22, 24, 28), 0.95) 0%, rgba(var(--edge-rgb, 22, 24, 28), 0.62) 7%, rgba(var(--edge-rgb, 22, 24, 28), 0.34) 15%, rgba(var(--edge-rgb, 22, 24, 28), 0.14) 25%, rgba(var(--edge-rgb, 22, 24, 28), 0) 38%), linear-gradient(to left, rgba(var(--edge-rgb, 22, 24, 28), 0.95) 0%, rgba(var(--edge-rgb, 22, 24, 28), 0.62) 7%, rgba(var(--edge-rgb, 22, 24, 28), 0.34) 15%, rgba(var(--edge-rgb, 22, 24, 28), 0.14) 25%, rgba(var(--edge-rgb, 22, 24, 28), 0) 38%); -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 94%); mask-image: linear-gradient(to bottom, #000 55%, transparent 94%); }
+        @media (max-width: 700px) { .hero-edge::after { opacity: calc(var(--edge-dark, 0.2) * 0.7); } }
+        html.wait .hero-edge::after { opacity: 0; }
+        html.enter .hero-edge::after { animation: soft-in 0.9s ease-out backwards; }
         /* ── Hero (2026-12-22): title, faces + one line and button on the left, Jovan on the right; tablets and phones stack ── */
         .hero { gap: 0; padding-top: 104px; background: var(--cream); }
         .hero, .hero::before, .hero > .wavy-bg { background-image: none; }
@@ -1926,6 +1936,7 @@
 
     <section class="hero" id="hero">
         <canvas class="hero-grid" id="hero-grid" aria-hidden="true"></canvas>
+        <div class="hero-edge" aria-hidden="true"><i></i><i></i></div>
         <div class="hero-main">
             <div class="hero-copy">
                 <p class="hero-proof"><span class="hero-faces" aria-hidden="true"><img src="images/opt/student1.webp" alt="" width="40" height="40"><img src="images/opt/student2.webp" alt="" width="40" height="40"><img src="images/opt/student3.webp" alt="" width="40" height="40"></span><span>200+ students passed <span class="wide">their exams </span>with me.<span class="wide"> You’re next.</span></span></p>
@@ -3891,7 +3902,7 @@
             /* ── Grid ── */
             const ctx = canvas.getContext('2d');
             const CELL = 60;
-            let W = 0, H = 0, step = 20, radius = 200, cols = [], rows = [];
+            let W = 0, H = 0, step = 20, radius = 200, lines = [];
             const ripples = [];
             const mouse = { x: 0, y: 0, tx: 0, ty: 0, a: 0, ta: 0 };
             let raf = 0, lastRipple = 0, lastFrame = 0, dirty = true;
@@ -3906,10 +3917,35 @@
                 const small = W < 700;
                 step = small ? 30 : 22;
                 radius = small ? 130 : 210;
-                cols = []; rows = [];
-                for (let x = (W % CELL) / 2; x <= W; x += CELL) cols.push(x);
-                for (let y = 0; y <= H; y += CELL) rows.push(y);
+                build();
                 draw(performance.now());
+            }
+
+            /* The grid lies on the inside of a cylinder, seen in perspective: towards the sides the wall comes
+               closer (cells grow, rows bow) and turns inwards (cells get narrower than they are tall) */
+            let bend = 75;                     // degrees from the centre to the side; 0 = flat
+            const EYE = 1.4;                   // distance of the eye behind the centre of the cylinder
+            function build() {
+                const T = Math.max(1, bend * (W < 700 ? 0.6 : 1)) * Math.PI / 180, cy = H * 0.45;
+                const f = W / 2 * (EYE + Math.cos(T)) / ((1 + EYE) * Math.sin(T));
+                const near = function(a) { return (1 + EYE) / (EYE + Math.cos(a)); };
+                const px = function(a) { return W / 2 + f * Math.sin(a) * near(a); };
+                const da = CELL / f, n = Math.floor(T / da);
+                lines = [];
+                for (let k = -n; k <= n; k++) {
+                    const x = px(k * da), l = [];
+                    for (let y = 0; y <= H + step; y += step) l.push(x, y);
+                    lines.push(l);
+                }
+                const parts = Math.ceil(W / step);
+                for (let v = -Math.floor(cy / CELL) * CELL; v < H - cy; v += CELL) {
+                    const l = [];
+                    for (let i = 0; i <= parts; i++) {
+                        const a = -T + 2 * T * i / parts;
+                        l.push(px(a), cy + v * near(a));
+                    }
+                    lines.push(l);
+                }
             }
 
             function warp(x, y, now, out) {
@@ -3933,35 +3969,38 @@
                 out[0] = x + dx; out[1] = y + dy;
             }
 
-            function trace(now) {
-                const p = [0, 0];
-                ctx.beginPath();
-                for (const x of cols) {
-                    for (let y = 0; y <= H + step; y += step) {
-                        warp(x, y, now, p);
-                        y === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]);
-                    }
-                }
-                for (const y of rows) {
-                    for (let x = 0; x <= W + step; x += step) {
-                        warp(x, y, now, p);
-                        x === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]);
-                    }
-                }
-            }
-
+            // Bands from the centre to the sides: lines get thicker and darker as the wall comes closer
+            const BANDS = 14;
             function draw(now) {
                 ctx.clearRect(0, 0, W, H);
-                trace(now);
-                ctx.lineWidth = 1;
-                ctx.strokeStyle = 'rgba(12, 56, 64, 0.075)';
-                ctx.stroke();
+                const bands = Array.from({ length: BANDS }, function() { return new Path2D(); }), all = new Path2D();
+                const p = [0, 0];
+                for (const l of lines) {
+                    let px = 0, py = 0;
+                    for (let i = 0; i < l.length; i += 2) {
+                        warp(l[i], l[i + 1], now, p);
+                        if (i) {
+                            const u = Math.abs((l[i] + l[i - 2]) / W - 1);
+                            const b = bands[Math.min(BANDS - 1, Math.floor(u * BANDS))];
+                            b.moveTo(px, py); b.lineTo(p[0], p[1]);
+                            all.lineTo(p[0], p[1]);
+                        } else all.moveTo(p[0], p[1]);
+                        px = p[0]; py = p[1];
+                    }
+                }
+                bands.forEach(function(b, i) {
+                    const u = Math.pow(i / (BANDS - 1), 4);
+                    ctx.lineWidth = 1 + 1.1 * u;
+                    ctx.strokeStyle = 'rgba(12, 56, 64, ' + (0.05 + 0.17 * u) + ')';
+                    ctx.stroke(b);
+                });
                 if (mouse.a > 0.01) {
                     const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, radius * 1.15);
                     g.addColorStop(0, 'rgba(255, 85, 0, ' + (0.4 * mouse.a) + ')');
                     g.addColorStop(1, 'rgba(255, 85, 0, 0)');
+                    ctx.lineWidth = 1;
                     ctx.strokeStyle = g;
-                    ctx.stroke();
+                    ctx.stroke(all);
                 }
             }
 
