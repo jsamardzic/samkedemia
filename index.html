@@ -327,126 +327,12 @@
             }
         }
 
-        /* --- About Me Card Styles (Integrated) --- */
-        .about-me-container {
-            display: flex;
-            align-items: stretch;
-            justify-content: flex-start;
-            gap: 60px;
-            max-width: 1000px;
-            width: 100%;
-            padding-left: 0%;
-        }
-
-        .about-me-image {
-            flex-shrink: 0;
-            width: 400px;
-            height: 520px;
-            border-radius: 20px;
-            overflow: hidden;
-        }
-
-        .about-me-image img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            object-position: center top;
-            border-radius: 20px;
-        }
-
-        .about-me-details {
-            display: flex;
-            flex-direction: column;
-            gap: 50px;
-        }
-
-        .detail-item .label {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            font-size: 0.63rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.18em;
-            color: var(--orange);
-            margin-bottom: 14px;
-        }
-
-        .detail-item .label i {
-            font-size: 13px;
-            flex-shrink: 0;
-        }
-
-.detail-checklist {
-            display: flex;
-            flex-direction: column;
-            gap: 9px;
-            margin-top: 2px;
-        }
-        .detail-check {
-            display: flex;
-            align-items: flex-start;
-            gap: 9px;
-            font-size: 0.93rem;
-            color: var(--teal-dark);
-            line-height: 1.5;
-        }
-        .detail-check i {
-            font-size: 15px;
-            color: var(--orange);
-            flex-shrink: 0;
-            margin-top: 2px;
-            -webkit-text-stroke: 0.4px var(--orange);
-        }
-
         .hl {
             background: rgba(131, 172, 178, 0.22);
             color: var(--teal-dark);
             font-weight: 700;
             border-radius: 3px;
             padding: 1px 4px;
-        }
-
-        /* --- Responsive About Me Card --- */
-        @media (max-width: 900px) {
-            .about-me-container {
-                flex-direction: column;
-                text-align: center;
-                gap: 30px;
-            }
-
-            .about-me-image {
-                width: min(260px, 100%);
-                aspect-ratio: 1 / 1;
-                min-height: unset;
-                height: auto;
-                border-radius: 16px;
-                align-self: center;
-            }
-            .about-me-image img {
-                transform: scale(2.9);
-                transform-origin: 50% 19%;
-            }
-
-            .about-me-content {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-            }
-
-            .about-me-details {
-                width: 100%;
-                max-width: 400px;
-            }
-
-            #about-me-card {
-                height: auto;
-                /* Allow card to grow with content */
-                padding-top: 60px;
-                padding-bottom: 60px;
-            }
         }
 
         /* --- Timeline Styles from old site (adapted) --- */
@@ -990,56 +876,143 @@
     </style>
     <style>
 
-        /* About Me scroll animation */
+        /* ── About Me: photo strip (computer) / story player (phone) ── */
         #about-me-card .card-tag,
         #about-me-card h2 {
             opacity: 0;
             transform: translateY(22px);
             transition: opacity 0.5s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
         }
-
-        #about-me-card .about-me-image {
-            opacity: 0;
-            transform: translateX(-28px);
-            transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        #about-me-card .about-tabs {
-            opacity: 0;
-            transform: translateY(16px);
-            transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
         #about-me-card.about-animated .card-tag { opacity: 1; transform: none; }
         #about-me-card.about-animated h2 { opacity: 1; transform: none; transition-delay: 0.1s; }
-        #about-me-card.about-animated .about-me-image { opacity: 1; transform: none; transition-delay: 0.18s; }
-        #about-me-card.about-animated .about-tabs { opacity: 1; transform: none; transition-delay: 0.38s; }
 
-        /* About Me tabs (TEST): same pills as What's Included; the three panels share one grid cell so the card never changes height */
-        #about-me-card .about-tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 0 0 30px; }
-        #about-me-card .about-tabs .tier-tab { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; padding: 10px 20px; }
-        #about-me-card .about-tabs .tier-tab i { font-size: 0.9rem; line-height: 1; }
-        #about-me-card .detail-check { font-size: 1.3rem; gap: 13px; }
-        #about-me-card .detail-check i { font-size: 20px; margin-top: 4px; }
-        #about-me-card .detail-checklist { gap: 17px; }
-        #about-me-card .about-me-content { display: flex; flex-direction: column; justify-content: flex-start; }
-        #about-me-card .about-me-details { display: grid; gap: 0 !important; flex: 1; align-content: center; }
-        #about-me-card .about-me-details > .detail-item { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s; }
-        #about-me-card .about-me-details > .detail-item.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.4s ease 0.16s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.16s, visibility 0s; }
-        #about-me-card .detail-item .label { display: none; }
-        #about-me-card .detail-check { opacity: 0; transform: translateY(8px); transition: opacity 0.15s ease, transform 0.15s ease; }
-        #about-me-card { --b: 0.2s; }
-        #about-me-card .detail-check { transform: translateY(14px); }
-        #about-me-card.bullets-in .detail-item.active .detail-check { opacity: 1; transform: none; transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(1) { transition-delay: calc(var(--b) + 0*0.16s); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(2) { transition-delay: calc(var(--b) + 1*0.16s); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(3) { transition-delay: calc(var(--b) + 2*0.16s); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(4) { transition-delay: calc(var(--b) + 3*0.16s); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(5) { transition-delay: calc(var(--b) + 4*0.16s); }
-        #about-me-card.bullets-in .detail-item.active .detail-check:nth-child(6) { transition-delay: calc(var(--b) + 5*0.16s); }
-        @media (max-width: 900px) { #about-me-card .detail-check { font-size: 1rem; } #about-me-card .detail-check i { font-size: 17px; margin-top: 3px; } #about-me-card .detail-checklist { gap: 13px; } #about-me-card .about-tabs .tier-tab { font-size: 0.74rem; padding: 9px 18px; } }
-        @media (max-width: 440px) { #about-me-card .about-tabs { gap: 5px; } #about-me-card .about-tabs .tier-tab { padding: 8px 9px; gap: 5px; font-size: 0.6rem; letter-spacing: 0.04em; } #about-me-card .about-tabs .tier-tab i { font-size: 0.75rem; } #about-me-card .detail-check { font-size: 0.95rem; } }
-        @media (prefers-reduced-motion: reduce) { #about-me-card .about-me-details > .detail-item, #about-me-card .detail-check { transition: none !important; } }
+        #about-me-card { padding-bottom: 60px; }
+        #about-me-card > .card-content { width: 100%; max-width: 1180px; }
+        .about-head { margin-bottom: 34px; }
+        .about-close { margin-top: 26px; text-wrap: balance; }
+        #about-me-card .about-close { color: var(--teal-dark); font-size: 1.15rem; font-weight: 600; }
+
+        .about-wrap { container-type: inline-size; }
+        .about-strip {
+            /* --r: how many times wider the open photo is than a closed one. --w / --c: the two widths that follow from it */
+            --r: 3.8; --gap: 8px;
+            --c: calc((100cqi - 6 * var(--gap)) / (var(--r) + 6));
+            --w: calc(var(--c) * var(--r));
+            --ease: cubic-bezier(0.22, 1, 0.36, 1); --time: 0.75s;
+            position: relative; display: flex; gap: var(--gap); height: 490px;
+            margin: 0; padding: 0; list-style: none; text-align: left;
+        }
+        .about-slice {
+            position: relative; flex: 1 1 0; min-width: 0; overflow: hidden;
+            border-radius: 16px; background: var(--teal-dark); isolation: isolate;
+            transition: flex-grow var(--time) var(--ease);
+        }
+        /* --f: where the face sits in the photo (0 = left edge, 1 = right edge), so a closed slice always shows it */
+        .about-slice img {
+            position: absolute; top: 0; left: 0; width: var(--w); max-width: none; height: 100%;
+            object-fit: cover; object-position: 50% var(--y, 30%);
+            transform: translate3d(calc(var(--c) / 2 - var(--f) * var(--w)), 0, 0);
+            transition: transform var(--time) var(--ease);
+        }
+        .about-slice::after {
+            content: ""; position: absolute; inset: 0; pointer-events: none;
+            background: linear-gradient(to top, rgba(5, 18, 21, 0.9) 0%, rgba(5, 18, 21, 0.74) 20%, rgba(5, 18, 21, 0.3) 40%, rgba(5, 18, 21, 0) 58%);
+            opacity: 0.8; transition: opacity 0.5s ease;
+        }
+        .about-hit {
+            position: absolute; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0;
+            background: none; cursor: pointer; border-radius: inherit;
+        }
+        .about-hit:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
+        .about-label {
+            position: absolute; left: 0; right: 0; bottom: 18px; z-index: 1; pointer-events: none;
+            text-align: center; color: var(--cream); font-size: 0.86rem; font-weight: 600; line-height: 1.2;
+            transition: opacity 0.35s ease 0.25s;
+        }
+        .about-cap {
+            position: absolute; left: 0; bottom: 0; z-index: 2; width: var(--w); box-sizing: border-box;
+            padding: 0 26px 24px; color: var(--cream); pointer-events: none;
+            opacity: 0; visibility: hidden; transform: translateY(10px);
+            transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+        }
+        .about-cap h3 {
+            margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; font-size: 1.72rem;
+            line-height: 1.14; letter-spacing: -0.005em; color: var(--cream); text-wrap: balance;
+        }
+        .about-cap div { font-size: 0.98rem; line-height: 1.45; text-wrap: pretty; }
+        .about-cap a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; pointer-events: auto; }
+        .about-cap a:hover { text-decoration-thickness: 2px; }
+        .about-cap a:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; border-radius: 2px; }
+
+        .about-strip.in .about-slice.open { flex-grow: var(--r); }
+        .about-strip.in .about-slice.open img { transform: none; }
+        .about-strip.in .about-slice.open::after { opacity: 1; }
+        .about-strip.in .about-slice.open .about-label { opacity: 0; transition: opacity 0.12s ease; }
+        .about-strip.in .about-slice.open .about-cap {
+            opacity: 1; visibility: visible; transform: none;
+            transition: opacity 0.4s ease 0.26s, transform 0.55s var(--ease) 0.26s, visibility 0s linear 0s;
+        }
+        .about-strip.in .about-slice.open .about-hit { cursor: default; }
+        @media (hover: hover) { .about-slice:not(.open):hover::after { opacity: 0.6; } }
+
+        .about-bars, .about-nav { display: none; }
+
+        @media (min-width: 900px) and (max-width: 1180px) {
+            .about-strip { --r: 5; }
+            .about-label { display: none; }
+            .about-cap { padding: 0 20px 20px; }
+            .about-cap h3 { font-size: 1.45rem; }
+        }
+
+        /* Phones and small tablets: one photo at a time, like an Instagram story */
+        @media (max-width: 899px) {
+            #about-me-card { padding-top: 48px; padding-bottom: 44px; }
+            .about-head { margin-bottom: 24px; }
+            #about-me-card .about-close { margin-top: 20px; font-size: 1rem !important; }
+            .about-wrap { position: relative; max-width: 440px; margin: 0 auto; }
+            .about-strip {
+                --w: 100cqi; display: block; height: auto; aspect-ratio: 3 / 4;
+                border-radius: 18px; overflow: hidden; background: var(--teal-dark);
+                -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+            }
+            .about-slice { position: absolute; inset: 0; border-radius: 0; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
+            .about-slice img, .about-strip.in .about-slice.open img { width: 100%; transform: none; object-position: 50% 50%; transition: none; }
+            .about-slice.open { opacity: 1; visibility: visible; z-index: 1; transition: opacity 0.3s ease, visibility 0s; }
+            .about-slice::after, .about-strip.in .about-slice.open::after {
+                opacity: 1;
+                background: linear-gradient(to bottom, rgba(5, 18, 21, 0.5) 0, rgba(5, 18, 21, 0) 84px),
+                            linear-gradient(to top, rgba(5, 18, 21, 0.9) 0%, rgba(5, 18, 21, 0.74) 20%, rgba(5, 18, 21, 0.3) 40%, rgba(5, 18, 21, 0) 58%);
+            }
+            .about-hit, .about-label { display: none; }
+            .about-cap { width: 100%; padding: 0 20px 22px; }
+            .about-cap h3 { font-size: 1.5rem; margin-bottom: 7px; }
+            .about-cap div { font-size: 0.94rem; }
+
+            .about-bars { display: flex; gap: 4px; position: absolute; z-index: 4; top: 12px; left: 14px; right: 14px; pointer-events: none; }
+            .about-bars span { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(248, 248, 242, 0.38); }
+            .about-bars i { display: block; height: 100%; border-radius: inherit; background: var(--cream); transform: scaleX(0); transform-origin: left; }
+            .about-bars .done i { transform: none; }
+            .about-bars .now i { animation: aboutBar var(--dur, 5s) linear forwards; }
+            .about-wrap.paused .about-bars .now i { animation-play-state: paused; }
+
+            .about-nav { display: block; position: absolute; z-index: 1; padding: 0; border: 0; background: none; color: var(--cream); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+            .about-prev { top: 0; bottom: 0; left: 0; width: 33%; }
+            .about-next { top: 0; bottom: 0; right: 0; width: 67%; }
+            .about-prev, .about-next { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+            .about-pause { z-index: 5; top: 18px; right: 5px; width: 44px; height: 44px; font-size: 1.35rem; line-height: 1; }
+            .about-pause i { display: block; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4)); }
+            .about-nav:focus-visible { outline: 3px solid var(--orange); outline-offset: -4px; border-radius: 18px; }
+            /* the links in a caption stay tappable above the next / back areas */
+            .about-strip { z-index: auto; }
+            .about-slice { isolation: auto; }
+            .about-slice.open { z-index: auto; }
+            .about-cap, .about-strip.in .about-slice.open .about-cap { transform: none; }
+        }
+        @keyframes aboutBar { to { transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .about-slice, .about-slice img, .about-slice::after, .about-cap, .about-label, #about-me-card .card-tag, #about-me-card h2 { transition: none !important; }
+            .about-bars .now i { animation: none; transform: none; }
+        }
 
         @keyframes hamburgerFadeIn {
             from { opacity: 0; }
@@ -1158,47 +1131,6 @@
             .btn-whatsapp {
                 padding: 9px 11px;
                 letter-spacing: 0;
-            }
-
-            /* About Me Card — vertical layout, scaled down */
-            #about-me-card {
-                height: auto !important;
-                padding: 60px 5% !important;
-            }
-            #about-me-card h2 {
-                font-size: 2rem !important;
-            }
-            #about-me-card > .card-content {
-                max-width: 100% !important;
-                gap: 20px !important;
-            }
-            .about-me-container {
-                flex-direction: column !important;
-                align-items: center !important;
-                gap: 24px !important;
-                max-width: 100% !important;
-                padding-left: 0 !important;
-            }
-            .about-me-image {
-                width: 220px !important;
-                height: 220px !important;
-                align-self: center !important;
-            }
-            .about-me-image img {
-                width: 100% !important;
-                height: 100% !important;
-                transform: scale(2.9) !important;
-                transform-origin: 50% 19% !important;
-            }
-            .about-me-content {
-                text-align: left !important;
-                width: 100%;
-            }
-            .about-me-details {
-                gap: 18px !important;
-            }
-            .detail-item .text {
-                font-size: 0.9rem;
             }
 
             /* What's Included — aspect-ratio handles sizing consistently across breakpoints */
@@ -2989,57 +2921,64 @@
         </div>
 
         <!-- About Me -->
-        <div class="stack-card" id="about-me-card"
-            style="align-items: flex-start; justify-content: center;">
-            <div class="card-content"
-                style="display: flex; flex-direction: column; align-items: center; gap: 0px; width: 100%; max-width: 1100px;">
-                <div style="text-align: center; margin-bottom: 40px;">
+        <div class="stack-card" id="about-me-card">
+            <div class="card-content">
+                <div class="about-head">
                     <span class="card-tag">Let Me Introduce Myself.</span>
                     <h2>About Me<i class="bi bi-patch-check-fill"></i></h2>
-                    <p style="color: var(--teal-mid); font-size: 1.05rem; line-height: 1.6; margin-top: 0; margin-bottom: 0;">I'll make sure you pass this exam. I know exactly what it takes to get there.</p>
+                    <p>I'll make sure you pass this exam. I know exactly what it takes to get there.</p>
                 </div>
-                <div class="about-me-container" style="max-width: 1100px; gap: 60px; width: 100%;">
-                    <div class="about-me-image">
-                        <img loading="lazy" decoding="async" src="images/opt/profile_image.webp" alt="Jovan Samardzic">
-                    </div>
-                    <div class="about-me-content" style="text-align: left; flex: 1;">
-                        <div class="about-tabs" id="about-tabs" role="tablist">
-                            <button class="tier-tab active" role="tab" aria-selected="true" data-about="0"><i class="bi bi-mortarboard-fill"></i>Who Am I</button>
-                            <button class="tier-tab" role="tab" aria-selected="false" data-about="1"><i class="bi bi-rocket-takeoff-fill"></i>The Journey</button>
-                            <button class="tier-tab" role="tab" aria-selected="false" data-about="2"><i class="bi bi-easel2-fill"></i>The Secret</button>
-                        </div>
-                        <div class="about-me-details">
-<div class="detail-item active" role="tabpanel">
-                                <div class="detail-checklist">
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>I'm <span class="hl">Jovan Samardzic</span>, 26 years old</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span><span class="hl">MSc in Statistics</span> at KU Leuven</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Graduated <span class="hl">Magna Cum Laude</span></span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span><span class="hl">Science@Leuven Scholarship</span> winner</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Featured by <a href="https://wet.kuleuven.be/alumni/nieuwsbriefalumni/june-2024/scholarship" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">KU Leuven Alumni</a></span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Featured on <a href="https://globalscholarships.com/scholarship-posts/jovan-samardzic/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">Global Scholarships</a></span></div>
-                                </div>
-                            </div>
-                            <div class="detail-item" role="tabpanel">
-                                <div class="detail-checklist">
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Tutored master's students as an undergrad</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Grew into <span class="hl">Samkedemia</span></span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Helping students across Europe pass</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Worked with <span class="hl">200+ university students</span></span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>From all kinds of backgrounds</span></div>
-                                </div>
-                            </div>
-                            <div class="detail-item" role="tabpanel">
-                                <div class="detail-checklist">
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span><span class="hl">Relaxed atmosphere</span>, real confidence</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span><span class="hl">Plain language</span>, not textbook theory</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>Just what actually makes sense</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span><span class="hl">Systems over cramming</span>, always</span></div>
-                                    <div class="detail-check"><i class="bi bi-check2"></i><span>One goal in mind: <span class="hl">passing your exam</span></span></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="about-wrap" id="about-wrap">
+                    <ul class="about-strip" id="about-strip">
+                        <li class="about-slice open" style="--f:0.51;--y:22%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-hi.webp" alt="Jovan leaning on a bridge over the river in Amsterdam">
+                            <button class="about-hit" type="button" aria-expanded="true" aria-label="Hi, I'm Jovan."></button>
+                            <span class="about-label" aria-hidden="true">Hello</span>
+                            <div class="about-cap"><h3>Hi, I'm Jovan.</h3><div>Summary: a nerd running a very successful business.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.43;--y:45%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-math.webp" alt="Jovan holding his bound bachelor's thesis">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Bachelor's in Math with a 93% GPA."></button>
+                            <span class="about-label" aria-hidden="true">Math</span>
+                            <div class="about-cap"><h3>Bachelor's in Math with a 93% GPA.</h3><div>Won many awards along the way.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.5;--y:60%" data-dur="8">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-statistics.webp" alt="Jovan receiving the Science@Leuven scholarship on stage">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Moved to Belgium for a Master's in Statistics."></button>
+                            <span class="about-label" aria-hidden="true">Statistics</span>
+                            <div class="about-cap"><h3>Moved to Belgium for a Master's in Statistics.</h3><div>KU Leuven, Magna Cum Laude, as the only Science@Leuven scholarship holder of my class. Featured by <a href="https://wet.kuleuven.be/alumni/nieuwsbriefalumni/june-2024/scholarship" target="_blank" rel="noopener">KU Leuven Alumni</a> and <a href="https://globalscholarships.com/scholarship-posts/jovan-samardzic/" target="_blank" rel="noopener">Global Scholarships</a>.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.54;--y:20%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-samkedemia.webp" alt="Jovan leaning on a stone wall in a museum hall with statues">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Made a big decision to start my own business."></button>
+                            <span class="about-label" aria-hidden="true">Samkedemia</span>
+                            <div class="about-cap"><h3>Made a big decision to start my own business.</h3><div>In 2 years, I helped 200+ students pass their exams.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.46;--y:40%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-actual-me.webp" alt="Jovan on a small jet ski in an orange life vest">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Anyway... this is actual me."></button>
+                            <span class="about-label" aria-hidden="true">Actual me</span>
+                            <div class="about-cap"><h3>Anyway... this is actual me.</h3><div>I don't take life too seriously, just here for the fun.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.46;--y:50%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-travel.webp" alt="Jovan taking a selfie above a green river canyon">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Travelling the world, from New York to Beijing."></button>
+                            <span class="about-label" aria-hidden="true">Travel</span>
+                            <div class="about-cap"><h3>Travelling the world, from New York to Beijing.</h3><div>All that with zero sense of orientation.</div></div>
+                        </li>
+                        <li class="about-slice" style="--f:0.56;--y:40%" data-dur="5">
+                            <img loading="lazy" decoding="async" width="960" height="1280" src="images/opt/about-sports.webp" alt="Jovan in an orange McLaren hoodie next to a race track">
+                            <button class="about-hit" type="button" aria-expanded="false" aria-label="Passionate about watching live sports."></button>
+                            <span class="about-label" aria-hidden="true">Sports</span>
+                            <div class="about-cap"><h3>Passionate about watching live sports.</h3><div>Lately that means supporting Lando Norris.</div></div>
+                        </li>
+                    </ul>
+                    <div class="about-bars" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
+                    <button class="about-nav about-prev" type="button" aria-label="Previous photo"></button>
+                    <button class="about-nav about-next" type="button" aria-label="Next photo"></button>
+                    <button class="about-nav about-pause" type="button" aria-label="Pause"><i class="bi bi-pause-fill"></i></button>
                 </div>
+                <p class="about-close">Plain language, relaxed sessions, one goal: you pass.</p>
             </div>
         </div>
 
@@ -3706,22 +3645,72 @@
             });
         });
 
-        // About Me tabs
+        // About Me: photo strip on a computer, story player on a phone
         (function() {
-            const tabs = [...document.querySelectorAll('#about-tabs .tier-tab')];
-            const panels = [...document.querySelectorAll('#about-me-card .about-me-details > .detail-item')];
-            // the bullets start once the top of the list itself is on screen (not when the top of the card appears)
-            const list = document.querySelector('#about-me-card .about-me-details');
-            new IntersectionObserver((e, o) => {
-                if (e[0].isIntersecting) { document.getElementById('about-me-card').classList.add('bullets-in'); o.disconnect(); }
-            }, { threshold: 0, rootMargin: '0px 0px -4% 0px' }).observe(list);   // as soon as the top of the list is on screen (a tall list on a phone never reached 50% early)
-            tabs.forEach(tab => tab.addEventListener('click', () => {
-                const i = +tab.dataset.about;
-                const card = document.getElementById('about-me-card');
-                card.style.setProperty('--b', '0.25s'); card.classList.add('bullets-in');
-                tabs.forEach((t, k) => { t.classList.toggle('active', k === i); t.setAttribute('aria-selected', k === i); });
-                panels.forEach((p, k) => p.classList.toggle('active', k === i));
+            const wrap = document.getElementById('about-wrap'), strip = document.getElementById('about-strip');
+            const slices = [...strip.children], bars = [...wrap.querySelectorAll('.about-bars span')];
+            const pauseBtn = wrap.querySelector('.about-pause');
+            const phone = matchMedia('(max-width: 899px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+            let now = 0, visible = false, held = false, stopped = calm.matches, ended = false;
+
+            function play() {
+                const still = stopped || ended;
+                wrap.classList.toggle('paused', !visible || held || still);
+                pauseBtn.firstElementChild.className = 'bi bi-' + (ended ? 'arrow-counterclockwise' : stopped ? 'play-fill' : 'pause-fill');
+                pauseBtn.setAttribute('aria-label', ended ? 'Play again' : stopped ? 'Play' : 'Pause');
+            }
+            function open(i) {
+                now = i; ended = false;
+                slices.forEach((s, k) => {
+                    s.classList.toggle('open', k === i);
+                    s.querySelector('.about-hit').setAttribute('aria-expanded', k === i);
+                });
+                wrap.style.setProperty('--dur', slices[i].dataset.dur + 's');
+                bars.forEach((b, k) => { b.className = k < i ? 'done' : ''; });
+                void wrap.offsetWidth;              // restarts the bar when the same photo opens again
+                bars[i].className = 'now';
+                play();
+            }
+
+            // computer: hover (a short wait, so crossing the strip does not open everything), click or keyboard
+            let t;
+            slices.forEach((s, i) => {
+                s.addEventListener('pointerenter', e => {
+                    if (e.pointerType !== 'mouse' || phone.matches) return;
+                    clearTimeout(t); t = setTimeout(() => { if (i !== now) open(i); }, 70);
+                });
+                s.addEventListener('pointerleave', () => clearTimeout(t));
+                s.querySelector('.about-hit').addEventListener('click', () => { if (i !== now) open(i); });
+            });
+
+            // phone: tap right = next, tap left = back, hold = pause
+            bars.forEach((b, i) => b.firstElementChild.addEventListener('animationend', () => {
+                if (i !== now) return;
+                if (i < slices.length - 1) open(i + 1); else { ended = true; play(); }
             }));
+            let downAt = 0;
+            [['.about-prev', -1], ['.about-next', 1]].forEach(([sel, step]) => {
+                const b = wrap.querySelector(sel);
+                b.addEventListener('pointerdown', () => { downAt = performance.now(); held = true; play(); });
+                ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { held = false; play(); }));
+                b.addEventListener('contextmenu', e => e.preventDefault());
+                b.addEventListener('click', e => {
+                    if (e.detail && performance.now() - downAt > 350) return;   // it was a hold, not a tap
+                    open(step > 0 ? (now + 1) % slices.length : Math.max(0, now - 1));
+                });
+            });
+            pauseBtn.addEventListener('click', () => {
+                if (ended) { stopped = false; open(0); return; }
+                stopped = !stopped; play();
+            });
+
+            // all seven photos start equal; the first one opens when the strip is on screen
+            new IntersectionObserver(e => {
+                visible = e[e.length - 1].isIntersecting;
+                if (visible && !strip.classList.contains('in')) { strip.classList.add('in'); open(0); }
+                play();
+            }, { threshold: 0.35 }).observe(strip);
+            slices.forEach(s => { s.firstElementChild.draggable = false; });
         })();
 
         // About Me scroll animation
