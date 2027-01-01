@@ -4048,7 +4048,7 @@ function resetAll() {
   setWin(-10, 10, 1, -10, 10, 1); WIN.xres = 1; delete WIN.tstep; setSeq(false); Object.assign(WIN, { nmax:10, pstart:1, pstep:1 }); SQ.forEach(e => edClear(e)); setNMin(1); seqScr.top84 = 0; Object.assign(TBL, { start:0, step:1, indpnt:'Auto', depend:'Auto' });
   Object.assign(SET, { note:'NORMAL', fix:-1, angle:'RADIAN' }); SET.mp = !CL(); SETMP_CE = true;
   Object.keys(STATV).forEach(k => delete STATV[k]); Object.keys(WIZVAL).forEach(k => delete WIZVAL[k]); Object.keys(SWVAL).forEach(k => delete SWVAL[k]);
-  [SOLV.e1, SOLV.e2].forEach(e => { e.root.length = 0; e.path = []; e.i = 0; }); SOLV.bt = [...'(-1ᴇ99,1ᴇ99)']; SOLV.b = [-1e99, 1e99];
+  [SOLV.e1, SOLV.e2].forEach(e => { e.root.length = 0; e.path = []; e.i = 0; }); solvCE = null; SOLV.bt = [...'(-1ᴇ99,1ᴇ99)']; SOLV.b = [-1e99, 1e99];
   Object.assign(solverScr, { state:'eq', sel:0, c:0, fresh:false, vars:[], solved:null, resid:null, newBox:[true, true], last:0 });
   graphScr.reset(); Object.assign(graphScr, { fi:0, tx:0 });
   Object.assign(tableScr, { r:0, c:0, coff:0, base:0, xs:[], inp:null }); tableScr.shown.clear();
@@ -4060,13 +4060,32 @@ function resetAll() {
   S.second = S.alpha = S.alock = S.ins = false; S.bright = 1; S.contrast = 4; $('lcd').style.filter = '';
   setScreen(home);
 }
+/* The CE solves E1=E2, the 84 Plus has one line, eqn:0=. Going to the 84 Plus the line becomes E1−E2 and E2 is emptied, so nothing hidden stays in
+   the calculation. Going back, E1 and E2 return as they were typed (roots and fractions included), unless the line was changed in the meantime. */
+let solvCE = null;
+function solverTo84() {
+  const closed = t => {                                       // the calculator lets you leave out the last brackets: close them before something is added behind them
+    const open = []; t.forEach(x => { if (x === '{') open.push('}'); else if (x.endsWith('(')) open.push(')'); else if (x === ')' || x === '}') open.pop(); });
+    return [...t, ...open.reverse()];
+  };
+  const outside = (t, ops) => { let d = 0; return t.some(x => { if (x === '{' || x.endsWith('(')) d++; else if (x === ')' || x === '}') d--; return d === 0 && ops.includes(x); }); };
+  const LOW = [...RELOPS, ' and ', ' or ', ' xor '], wrap = (t, ops) => outside(t, ops) ? ['(', ...t, ')'] : t;
+  const e1 = clone(SOLV.e1.root), e2 = clone(SOLV.e2.root), a = closed(lin(e1)), b = closed(lin(e2));
+  const line = !b.length || b.join('') === '0' ? lin(e1) : !a.length ? b : [...wrap(a, LOW), '−', ...wrap(b, ['+', '−', ...LOW])];
+  solvCE = { e1, e2, line:line.join('') };
+  SOLV.e1 = newEd(line); SOLV.e2 = newEd(); SOLV.off = [0, 0];
+}
+function solverToCE() {
+  if (solvCE && linText(SOLV.e1.root) === solvCE.line) { SOLV.e1 = newEd(solvCE.e1); SOLV.e2 = newEd(solvCE.e2); }
+  solvCE = null; SOLV.off = [0, 0];
+}
 /* entering / leaving classic mode: flatten any MathPrint templates so the linear editors can take over */
 function flatten84() {
   const flat = r => lin(r);
   home.hist.forEach(h => { h.row = flat(h.row); if (Array.isArray(h.out) && !h.out.some(n => n && n.t === 'mat')) h.out = lin(h.out).join(''); });
   home.entries = home.entries.map(flat); home.ed = newEd(flat(home.ed.root)); home.sel = null;
   for (let i = 0; i < Y.length; i++) { const t = lin(Y[i]); Y[i].length = 0; Y[i].push(...t); YE[i].path = []; YE[i].i = Math.min(YE[i].i, Y[i].length); }
-  [SOLV.e1, SOLV.e2, ...SQ].forEach(e => { const t = lin(e.root); e.root.length = 0; e.root.push(...t); e.path = []; e.i = e.root.length; });
+  SQ.forEach(e => { const t = lin(e.root); e.root.length = 0; e.root.push(...t); e.path = []; e.i = e.root.length; });
 }
 
 /* ================= Build the hardware ================= */
@@ -4261,9 +4280,9 @@ function applyModel(m) {
     if (is84) { SETMP_CE = SET.mp; SET.mp = false; W = 16; R = 8; PW = 94; PH = 62; }
     else { SET.mp = SETMP_CE; W = 26; R = 10; PW = 265; PH = 165; }
     lcd.width = is84 ? 576 : 640; lcd.height = is84 ? 384 : 480; g = lcd.getContext('2d');
-    if (is84) flatten84();
+    if (typeof cur !== 'undefined' && cur) { leaveCur(); setScreen(home); }   // first store a value that is still being typed
+    if (is84) { flatten84(); solverTo84(); } else solverToCE();
     S.second = S.alpha = S.alock = S.ins = false;
-    if (typeof cur !== 'undefined' && cur) { leaveCur(); setScreen(home); }
     [['yequ', '@pop:0'], ['window', '@pop:1'], ['zoom', '@pop:2'], ['trace', '@pop:3'], ['graph', '@graph']].forEach(([id, a]) => { K[id].aa = is84 ? '' : a; });
   }
   calc.classList.toggle('m84', is84); calc.style.height = H + 'px'; $('body').style.height = H + 'px';
@@ -4405,14 +4424,20 @@ async function copyShot() {
 $('shotCopy').onclick = copyShot;
 
 /* ================= Boot ================= */
-/* iPad Safari still zooms on a fast double tap in some places: swallow the second tap of a quick single-finger pair.
-   Keys fire on pointerdown, so nothing is lost; pinch (two fingers) is never touched. */
-{ let lastEnd = 0;
-  document.addEventListener('touchend', ev => {
-    if (ev.touches.length || ev.changedTouches.length !== 1 || ev.target.closest('input,textarea,select,[contenteditable]')) { lastEnd = 0; return; }
-    const now = ev.timeStamp; if (now - lastEnd < 350) ev.preventDefault(); lastEnd = now;
-  }, { passive:false });
-  document.addEventListener('dblclick', ev => ev.preventDefault(), { passive:false });
+/* One finger never zooms on iPad, however fast or slow you tap: every single-finger tap on the calculator ends here, before Safari can pair it with
+   another one (touch-action alone does not cover the arrows, they are drawn shapes). Keys fire on pointerdown, so no tap is lost.
+   Links and buttons outside the keys need the normal click, so there only the second tap of a pair is stopped. A pinch (two fingers) is never touched. */
+{ let lastEnd = 0, multi = false;
+  const on = (t, f) => document.addEventListener(t, f, { passive:false, capture:true });
+  on('touchstart', ev => { if (ev.touches.length > 1) multi = true; });
+  on('touchcancel', ev => { if (!ev.touches.length) multi = false; });
+  on('touchend', ev => {
+    if (multi) { if (!ev.touches.length) multi = false; lastEnd = 0; return; }
+    const t = ev.target, clicks = t.closest('a,button:not(.key),.tt,#help,input,textarea,select'), pair = ev.timeStamp - lastEnd < 700;
+    lastEnd = ev.timeStamp;
+    if (ev.cancelable && (!clicks || pair)) ev.preventDefault();
+  });
+  on('dblclick', ev => ev.preventDefault());
 }
 /* scale the whole calculator to the visible area (iPad Safari: visualViewport excludes the toolbars) and centre it */
 /* Browser zoom (Cmd +/−) really zooms: the calculator is fitted once at the zoom level the page loaded with, and after that it
